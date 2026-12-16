@@ -1,0 +1,286 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.78;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  overflow-x: clip;
+}
+
+/* Subtle fixed noise texture per Stitch hardware performance rule */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.022;
+  background-image: radial-gradient(#18181b 0.55px, transparent 0.55px);
+  background-size: 18px 18px;
+}
+
+#app {
+  position: relative;
+  z-index: 1;
+}
+
+a {
+  color: var(--accent-primary);
+  text-decoration: none;
+  transition: color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+a:hover {
+  color: var(--accent-primary-hover);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  color: var(--ink-primary);
+  letter-spacing: -0.025em;
+  line-height: 1.24;
+}
+
+p {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* Container & sections */
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 4vw, 3rem);
+}
+
+.section-block {
+  padding: clamp(3.5rem, 7vw, 6rem) 0;
+  border-top: 1px solid var(--border-subtle);
+  scroll-margin-top: calc(var(--header-height) + 20px);
+}
+
+.section-header {
+  margin-bottom: clamp(2rem, 4vw, 3rem);
+  max-width: 780px;
+}
+
+.section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+  margin-bottom: 14px;
+}
+
+.section-eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 1.5px;
+  background-color: var(--accent-primary);
+}
+
+.section-title {
+  font-size: clamp(1.65rem, 2.7vw, 2.35rem);
+  font-weight: 700;
+  text-wrap: balance;
+  margin-bottom: 14px;
+}
+
+.section-lead {
+  font-size: 1.02rem;
+  color: var(--ink-secondary);
+  line-height: 1.8;
+  max-width: var(--measure-prose);
+}
+
+/* Epistemic semantic tags */
+.epistemic-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.epistemic-badge--source {
+  background-color: var(--source-badge-bg);
+  color: var(--source-ink);
+  border: 1px solid var(--source-border);
+}
+
+.epistemic-badge--synthesis {
+  background-color: var(--synthesis-badge-bg);
+  color: var(--synthesis-ink);
+  border: 1px solid var(--synthesis-border);
+}
+
+.epistemic-card {
+  border-radius: var(--radius-md);
+  padding: 24px 26px;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease;
+}
+
+.epistemic-card--source {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-top: 2.5px solid var(--ink-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.epistemic-card--synthesis {
+  background-color: var(--synthesis-bg);
+  border: 1px solid var(--synthesis-border);
+  border-top: 2.5px solid var(--accent-primary);
+}
+
+.epistemic-card.is-dimmed {
+  opacity: 0.22;
+  transform: scale(0.992);
+}
+
+/* Citation links */
+.cite-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-primary);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.cite-link:hover {
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  border-color: var(--accent-primary-border);
+}
+
+/* Structured tables */
+.study-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
+}
+
+.study-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.92rem;
+}
+
+.study-table th {
+  background-color: var(--surface-subtle);
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-weight: 600;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.study-table td {
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--ink-secondary);
+  vertical-align: top;
+  line-height: 1.7;
+}
+
+.study-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.study-table tbody tr:hover {
+  background-color: var(--surface-canvas);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+  .epistemic-card {
+    padding: 20px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

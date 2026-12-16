@@ -1,0 +1,62 @@
+:root {
+  /* Unified Zinc Neutral Surface Hierarchy (Stitch Taste Standard) */
+  --surface-canvas: #f9fafb;
+  --surface-card: #ffffff;
+  --surface-subtle: #f4f4f5;
+  --surface-muted: #eceef0;
+  --surface-hover: #f4f4f5;
+
+  /* Unified Zinc Ink Hierarchy (Never pure #000000) */
+  --ink-primary: #18181b;
+  --ink-secondary: #52525b;
+  --ink-muted: #71717a;
+
+  /* Whisper Borders & Diffused Studio Elevation */
+  --border-subtle: rgba(228, 228, 231, 0.88);
+  --border-strong: rgba(212, 212, 216, 0.95);
+  --shadow-card: 0 20px 40px -15px rgba(24, 24, 27, 0.05), 0 1px 3px rgba(24, 24, 27, 0.04);
+  --shadow-elevated: 0 28px 56px -18px rgba(24, 24, 27, 0.08), 0 2px 6px rgba(24, 24, 27, 0.04);
+
+  /* Single Calibrated Accent: Deep Studio Teal (Saturation < 80%) */
+  --accent-primary: #0f766e;
+  --accent-primary-hover: #115e59;
+  --accent-primary-soft: #f0fdfa;
+  --accent-primary-tint: #ccfbf1;
+  --accent-primary-border: rgba(15, 118, 110, 0.24);
+
+  /* Epistemic Dual-Track Coding (Documentary Charcoal vs Studio Teal Synthesis) */
+  --source-ink: #27272a;
+  --source-bg: #f4f4f5;
+  --source-border: #d4d4d8;
+  --source-badge-bg: #eceef0;
+
+  --synthesis-ink: #0f766e;
+  --synthesis-bg: #f0fdfa;
+  --synthesis-border: rgba(15, 118, 110, 0.26);
+  --synthesis-badge-bg: #ccfbf1;
+
+  /* Functional Reserve: Risk & Anti-Pattern Diagnostics */
+  --risk-ink: #9f1239;
+  --risk-bg: #fff1f2;
+  --risk-border: rgba(190, 18, 60, 0.2);
+
+  /* Pending / Reserved Section */
+  --pending-ink: #52525b;
+  --pending-bg: #f4f4f5;
+  --pending-border: #d4d4d8;
+
+  /* Stitch Typography Stack (No Inter, No Generic Serif) */
+  --font-display: 'Outfit', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  --font-sans: 'Noto Sans SC', 'Outfit', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Geometry & Layout Rhythm */
+  --container-max: 1280px;
+  --measure-prose: 65ch;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 24px;
+  --radius-pill: 9999px;
+  --header-height: 68px;
+  --tap-min: 44px;
+}
