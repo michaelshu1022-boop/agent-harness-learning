@@ -15,96 +15,135 @@ gsap.registerPlugin(ScrollTrigger)
 
 const appRootRef = ref(null)
 const activeSection = ref('part-1')
-let gsapCtx = null
+let mm = null
 
 onMounted(() => {
-  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!appRootRef.value) return
 
-  gsapCtx = gsap.context(() => {
-    // Reading progress bar scrubbed smoothly across the full document (transform-only)
-    const progressEl = document.getElementById('reading-progress-bar')
-    if (progressEl) {
-      gsap.to(progressEl, {
-        scaleX: 1,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: document.documentElement,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: prefersReduced ? false : 0.18,
-        },
+  mm = gsap.matchMedia()
+  mm.add(
+    {
+      isDesktop: '(min-width: 900px)',
+      reduceMotion: '(prefers-reduced-motion: reduce)',
+    },
+    (context) => {
+      const { reduceMotion } = context.conditions
+
+      // 1. Reading progress bar scrubbed smoothly across the full document (GPU transform-only)
+      const progressEl = document.getElementById('reading-progress-bar')
+      if (progressEl) {
+        gsap.to(progressEl, {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: document.documentElement,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: reduceMotion ? false : 0.16,
+          },
+        })
+      }
+
+      // 2. Top-to-bottom chapter tracking for sticky TopNav sync
+      const sectionIds = ['part-1', 'execution-flow', 'part-2', 'part-3', 'part-4', 'sources']
+      sectionIds.forEach((id) => {
+        const el = document.getElementById(id)
+        if (!el) return
+        ScrollTrigger.create({
+          trigger: el,
+          start: 'top 38%',
+          end: 'bottom 38%',
+          onEnter: () => {
+            activeSection.value = id
+          },
+          onEnterBack: () => {
+            activeSection.value = id
+          },
+        })
       })
-    }
 
-    // Track active navigation chapter
-    const sectionIds = ['part-1', 'execution-flow', 'part-2', 'part-3', 'part-4', 'sources']
-    sectionIds.forEach((id) => {
-      const el = document.getElementById(id)
-      if (!el) return
-      ScrollTrigger.create({
-        trigger: el,
-        start: 'top 38%',
-        end: 'bottom 38%',
-        onEnter: () => {
-          activeSection.value = id
-        },
-        onEnterBack: () => {
-          activeSection.value = id
-        },
-      })
-    })
+      if (reduceMotion) return
 
-    if (prefersReduced) return
-
-    // Hero staggered waterfall entrance (weighty spring-like deceleration, transform + opacity only)
-    gsap.from('.hero-anim', {
-      y: 26,
-      opacity: 0,
-      duration: 0.78,
-      stagger: 0.085,
-      ease: 'power4.out',
-      clearProps: 'transform,opacity',
-    })
-
-    // Single-trigger section containers
-    gsap.utils.toArray('.reveal-card').forEach((card) => {
-      gsap.from(card, {
-        y: 24,
+      // 3. Hero staggered entrance (weighty technical-monograph deceleration)
+      gsap.from('.hero-anim', {
+        y: 22,
         opacity: 0,
         duration: 0.72,
+        stagger: 0.075,
         ease: 'power4.out',
         clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: card,
-          start: 'top 87%',
-          once: true,
-        },
       })
-    })
 
-    // Staggered waterfall reveals for grouped cards and references
-    gsap.utils.toArray('.stagger-group').forEach((group) => {
-      const items = group.querySelectorAll('.stagger-item')
-      if (!items.length) return
-      gsap.from(items, {
-        y: 20,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.065,
-        ease: 'power4.out',
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: group,
-          start: 'top 86%',
-          once: true,
-        },
+      // 4. Narrative chapter header reveals
+      gsap.utils.toArray('.section-header').forEach((header) => {
+        gsap.from(header, {
+          y: 18,
+          opacity: 0,
+          duration: 0.64,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: header,
+            start: 'top 88%',
+            once: true,
+          },
+        })
       })
+
+      // 5. Batched scroll reveals for main structural cards & Anatomy plates
+      const cards = gsap.utils.toArray('.reveal-card')
+      if (cards.length) {
+        gsap.set(cards, { y: 20, opacity: 0 })
+        ScrollTrigger.batch(cards, {
+          start: 'top 90%',
+          once: true,
+          interval: 0.08,
+          batchMax: 4,
+          onEnter: (batch) => {
+            gsap.to(batch, {
+              y: 0,
+              opacity: 1,
+              duration: 0.66,
+              stagger: 0.07,
+              ease: 'power3.out',
+              overwrite: true,
+              clearProps: 'transform,opacity',
+            })
+          },
+        })
+      }
+
+      // 6. Grouped item waterfalls (sources, tools, checklist rows)
+      gsap.utils.toArray('.stagger-group').forEach((group) => {
+        const items = group.querySelectorAll('.stagger-item')
+        if (!items.length) return
+        gsap.from(items, {
+          y: 16,
+          opacity: 0,
+          duration: 0.58,
+          stagger: 0.055,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: group,
+            start: 'top 88%',
+            once: true,
+          },
+        })
+      })
+    },
+    appRootRef.value
+  )
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      ScrollTrigger.refresh()
     })
-  }, appRootRef.value)
+  }
 })
 
 onUnmounted(() => {
-  if (gsapCtx) gsapCtx.revert()
+  if (mm) mm.revert()
 })
 </script>
 

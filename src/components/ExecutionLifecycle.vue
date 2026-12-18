@@ -1,31 +1,41 @@
 <script setup>
-import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onUnmounted } from 'vue'
 import gsap from 'gsap'
 import CiteLink from './CiteLink.vue'
+import ExecutionBenchAnatomy from './anatomy/ExecutionBenchAnatomy.vue'
 import {
   LIFECYCLE_OVERVIEW,
   LIFECYCLE_SCENARIOS,
+  EXECUTION_REGIMES,
   LIFECYCLE_STEPS,
-  LIFECYCLE_REPLAY_FRAMES,
+  LIFECYCLE_REGIME_FRAMES,
   MESSAGES_PROTOCOL_SNIPPET,
 } from '../data/lifecycleData'
 
+const activeRegimeId = ref('normal')
 const activeFrameIdx = ref(0)
 const activeScenario = ref('happy') // 'happy' | 'guardrail'
 const isPlaying = ref(false)
 const inspectorRef = ref(null)
 const stackListRef = ref(null)
 const scenarioBoxRef = ref(null)
-const pulsePathRef = ref(null)
-const flowBoardRef = ref(null)
 
 let playTimer = null
-let loopTween = null
-let activeDotTween = null
 
-const totalFrames = LIFECYCLE_REPLAY_FRAMES.length
+const currentRegime = computed(
+  () => EXECUTION_REGIMES.find((r) => r.id === activeRegimeId.value) || EXECUTION_REGIMES[0]
+)
 
-const currentFrame = computed(() => LIFECYCLE_REPLAY_FRAMES[activeFrameIdx.value])
+const regimeFrames = computed(
+  () => LIFECYCLE_REGIME_FRAMES[activeRegimeId.value] || LIFECYCLE_REGIME_FRAMES.normal
+)
+
+const totalFrames = computed(() => regimeFrames.value.length)
+
+const currentFrame = computed(
+  () => regimeFrames.value[activeFrameIdx.value] || regimeFrames.value[0]
+)
+
 const activeStepIdx = computed(() => currentFrame.value.stepIdx)
 const currentStep = computed(() => LIFECYCLE_STEPS[activeStepIdx.value])
 
@@ -35,13 +45,10 @@ const currentScenarioText = computed(() =>
     : currentStep.value.scenarioGuardrail
 )
 
-const isLoopHighlighted = computed(() => currentFrame.value.highlightLoopBack)
-const isEndTurnBypassHighlighted = computed(() => currentFrame.value.highlightBypass)
-
 const visitedStepSet = computed(() => {
   const visited = new Set()
   for (let i = 0; i < activeFrameIdx.value; i++) {
-    visited.add(LIFECYCLE_REPLAY_FRAMES[i].stepIdx)
+    visited.add(regimeFrames.value[i].stepIdx)
   }
   return visited
 })
@@ -54,39 +61,14 @@ const stopAutoPlay = () => {
   }
 }
 
-const restartActiveDotPulse = async () => {
-  if (activeDotTween) {
-    activeDotTween.kill()
-    activeDotTween = null
-  }
-  await nextTick()
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const dot = flowBoardRef.value?.querySelector('.flow-node.is-active .node-actor-dot')
-  if (dot) {
-    activeDotTween = gsap.fromTo(
-      dot,
-      { scale: 1, opacity: 1 },
-      {
-        scale: 1.5,
-        opacity: 0.45,
-        duration: 1.1,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-      }
-    )
-  }
-}
-
 const animateInspector = async () => {
   await nextTick()
-  restartActiveDotPulse()
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   if (inspectorRef.value) {
     gsap.fromTo(
       inspectorRef.value,
-      { opacity: 0.4, y: 10 },
-      { opacity: 1, y: 0, duration: 0.36, ease: 'power4.out', clearProps: 'transform,opacity' }
+      { opacity: 0.48, y: 8 },
+      { opacity: 1, y: 0, duration: 0.34, ease: 'power4.out', clearProps: 'transform,opacity' }
     )
   }
   if (stackListRef.value) {
@@ -94,12 +76,12 @@ const animateInspector = async () => {
     if (items.length) {
       gsap.fromTo(
         items,
-        { opacity: 0, y: 10 },
+        { opacity: 0, y: 9 },
         {
           opacity: 1,
           y: 0,
-          duration: 0.38,
-          stagger: 0.045,
+          duration: 0.36,
+          stagger: 0.04,
           ease: 'power4.out',
           clearProps: 'transform,opacity',
         }
@@ -110,35 +92,42 @@ const animateInspector = async () => {
 
 const selectFrame = async (frameIdx, fromAuto = false) => {
   if (!fromAuto) stopAutoPlay()
-  if (frameIdx < 0 || frameIdx >= totalFrames) return
+  if (frameIdx < 0 || frameIdx >= totalFrames.value) return
   if (frameIdx === activeFrameIdx.value && !fromAuto) return
   activeFrameIdx.value = frameIdx
   await animateInspector()
 }
 
-// Clicking any of the 7 nodes jumps to the best matching frame (preferring current round if available)
-const selectStep = (stepIdx) => {
-  const curRound = currentFrame.value.round
-  let targetIdx = LIFECYCLE_REPLAY_FRAMES.findIndex(
-    (f) => f.stepIdx === stepIdx && f.round === curRound
-  )
-  if (targetIdx === -1) {
-    targetIdx = LIFECYCLE_REPLAY_FRAMES.findIndex((f) => f.stepIdx === stepIdx)
-  }
-  if (targetIdx !== -1) {
-    selectFrame(targetIdx)
-  }
+const selectRegime = async (regimeId) => {
+  stopAutoPlay()
+  if (regimeId === activeRegimeId.value) return
+  activeRegimeId.value = regimeId
+  activeFrameIdx.value = 0
+  const found = EXECUTION_REGIMES.find((r) => r.id === regimeId)
+  if (found) activeScenario.value = found.scenarioLink
+  await animateInspector()
 }
 
-const jumpToRound = (roundNum) => {
-  const targetIdx = LIFECYCLE_REPLAY_FRAMES.findIndex((f) => f.round === roundNum)
+const selectStep = (stepIdx) => {
+  const frames = regimeFrames.value
+  const curRound = currentFrame.value.round
+  let targetIdx = frames.findIndex((f) => f.stepIdx === stepIdx && f.round === curRound)
+  if (targetIdx === -1) {
+    targetIdx = frames.findIndex((f) => f.stepIdx === stepIdx)
+  }
   if (targetIdx !== -1) {
     selectFrame(targetIdx)
+  } else {
+    // If this step isn't in a condensed fault regime, switch to normal regime and land on that step
+    activeRegimeId.value = 'normal'
+    const fallbackIdx = LIFECYCLE_REGIME_FRAMES.normal.findIndex((f) => f.stepIdx === stepIdx)
+    activeFrameIdx.value = fallbackIdx !== -1 ? fallbackIdx : 0
+    animateInspector()
   }
 }
 
 const nextFrame = () => {
-  const next = activeFrameIdx.value < totalFrames - 1 ? activeFrameIdx.value + 1 : 0
+  const next = activeFrameIdx.value < totalFrames.value - 1 ? activeFrameIdx.value + 1 : 0
   selectFrame(next)
 }
 
@@ -153,9 +142,9 @@ const toggleAutoPlay = () => {
   }
   isPlaying.value = true
   playTimer = setInterval(() => {
-    const next = activeFrameIdx.value < totalFrames - 1 ? activeFrameIdx.value + 1 : 0
+    const next = activeFrameIdx.value < totalFrames.value - 1 ? activeFrameIdx.value + 1 : 0
     selectFrame(next, true)
-  }, 3000)
+  }, 2700)
 }
 
 const switchScenario = async (id) => {
@@ -171,23 +160,8 @@ const switchScenario = async (id) => {
   }
 }
 
-onMounted(() => {
-  restartActiveDotPulse()
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  if (pulsePathRef.value) {
-    loopTween = gsap.to(pulsePathRef.value, {
-      strokeDashoffset: -36,
-      duration: 2.2,
-      repeat: -1,
-      ease: 'none',
-    })
-  }
-})
-
 onUnmounted(() => {
   stopAutoPlay()
-  if (loopTween) loopTween.kill()
-  if (activeDotTween) activeDotTween.kill()
 })
 </script>
 
@@ -218,48 +192,34 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- Interactive Flowchart Canvas -->
+      <!-- Interactive Anatomy Execution Bench & Live Inspector -->
       <div
-        ref="flowBoardRef"
         class="flow-board reveal-card"
         role="region"
-        aria-label="Agent Harness 七步端到端执行流程图与两轮循环演示"
+        aria-label="Agent Harness 7 工位等轴测物理试验台与多工况实时报文演练"
       >
+        <!-- Top Control Deck: 4 Experimental Regimes + Playback -->
         <div class="flow-board-head">
-          <div class="flow-legend">
-            <span class="legend-chip">
-              <i class="dot dot--harness"></i>Harness 确定性控制节点（01 / 02 / 04 / 05 / 06 / 07）
-            </span>
-            <span class="legend-chip">
-              <i class="dot dot--model"></i>Model 概率推理节点（03）
-            </span>
-            <span class="legend-chip">
-              <i class="line-dash"></i>多轮闭环回跳路径（06 → 02）
-            </span>
+          <div class="regime-switcher" role="tablist" aria-label="切换实验工况">
+            <button
+              v-for="reg in EXECUTION_REGIMES"
+              :key="reg.id"
+              type="button"
+              role="tab"
+              :aria-selected="activeRegimeId === reg.id"
+              class="regime-pill"
+              :class="{
+                'is-active': activeRegimeId === reg.id,
+                'is-alert': reg.id === 'guardrail' || reg.id === 'budget_cap',
+              }"
+              @click="selectRegime(reg.id)"
+            >
+              <span class="regime-code mono">{{ reg.code }}</span>
+              <span>{{ reg.shortLabel }}</span>
+            </button>
           </div>
 
           <div class="flow-playback">
-            <div class="round-switcher" role="group" aria-label="切换演示轮次">
-              <button
-                type="button"
-                class="round-pill"
-                :aria-pressed="currentFrame.round === 1"
-                :class="{ 'is-active': currentFrame.round === 1 }"
-                @click="jumpToRound(1)"
-              >
-                Round 1 · 查日志
-              </button>
-              <button
-                type="button"
-                class="round-pill"
-                :aria-pressed="currentFrame.round === 2"
-                :class="{ 'is-active': currentFrame.round === 2 }"
-                @click="jumpToRound(2)"
-              >
-                Round 2 · 终检纠偏
-              </button>
-            </div>
-
             <button
               type="button"
               class="ctrl-btn"
@@ -274,20 +234,22 @@ onUnmounted(() => {
               :aria-pressed="isPlaying"
               @click="toggleAutoPlay"
             >
-              {{ isPlaying ? '暂停 2 轮演练' : '自动 2 轮演示' }}
+              {{ isPlaying ? '暂停试验台' : '自动运行工况' }}
             </button>
             <button type="button" class="ctrl-btn" @click="nextFrame">
-              {{ activeFrameIdx === totalFrames - 1 ? '重新演练 ↺' : '下一步 →' }}
+              {{ activeFrameIdx === totalFrames - 1 ? '重放本工况 ↺' : '下一步 →' }}
             </button>
           </div>
         </div>
 
-        <!-- Live 2-Round Status Strip -->
+        <!-- Regime Brief + Live Frame Status Strip -->
         <div class="replay-status-bar" aria-live="polite">
           <div class="replay-meta">
-            <span class="round-badge mono">ROUND {{ currentFrame.round }} / 2</span>
+            <span class="round-badge mono">
+              ROUND {{ currentFrame.round }} / {{ currentFrame.totalRounds }}
+            </span>
             <span class="frame-counter mono">
-              帧 {{ String(activeFrameIdx + 1).padStart(2, '0') }} / {{ totalFrames }}
+              帧 {{ String(activeFrameIdx + 1).padStart(2, '0') }} / {{ String(totalFrames).padStart(2, '0') }}
             </span>
             <span class="round-name">{{ currentFrame.roundTitle }}</span>
           </div>
@@ -295,92 +257,51 @@ onUnmounted(() => {
             class="transition-pill"
             :class="{
               'is-loop': currentFrame.highlightLoopBack,
-              'is-bypass': currentFrame.highlightBypass && !currentFrame.highlightLoopBack,
+              'is-bypass':
+                currentFrame.gateState === 'blocked' ||
+                currentFrame.gateState === 'tripped' ||
+                currentFrame.gateState === 'recheck',
             }"
           >
             {{ currentFrame.transitionTag }}
           </span>
         </div>
 
-        <!-- Upper branch indicator: Model end_turn -> Pre-Completion Gate -->
-        <div class="loop-svg-wrap loop-svg-wrap--top" aria-hidden="true">
-          <svg viewBox="0 0 980 46" preserveAspectRatio="none" class="loop-svg">
-            <path
-              d="M 350 42 C 350 10, 770 10, 770 42"
-              fill="none"
-              :stroke="isEndTurnBypassHighlighted ? '#0f766e' : '#d4d4d8'"
-              :stroke-width="isEndTurnBypassHighlighted ? 2.2 : 1.4"
-              stroke-dasharray="5 5"
-            />
-            <polygon
-              points="765,36 775,36 770,44"
-              :fill="isEndTurnBypassHighlighted ? '#0f766e' : '#d4d4d8'"
-            />
-          </svg>
-          <span
-            class="loop-caption loop-caption--top mono"
-            :class="{ 'is-active': isEndTurnBypassHighlighted }"
+        <p class="regime-brief">
+          <strong class="mono">{{ currentRegime.label }}</strong>（{{ currentRegime.badge }}）：{{ currentRegime.summary }}
+        </p>
+
+        <!-- Anatomy Isometric 7-Station Mechanical Execution Bench -->
+        <ExecutionBenchAnatomy
+          :frame="currentFrame"
+          :regime="currentRegime"
+          :is-playing="isPlaying"
+          @select-step="selectStep"
+          @prev-frame="prevFrame"
+          @next-frame="nextFrame"
+          @toggle-play="toggleAutoPlay"
+          @select-regime="selectRegime"
+        />
+
+        <!-- Tactile 7-Station Index Selector Strip (synced 1:1 with isometric stations) -->
+        <div class="station-index-bar" role="tablist" aria-label="快捷定位试验台 7 工位">
+          <button
+            v-for="(step, idx) in LIFECYCLE_STEPS"
+            :key="step.id"
+            type="button"
+            role="tab"
+            :aria-selected="activeStepIdx === idx"
+            class="station-pill"
+            :class="{
+              'is-active': activeStepIdx === idx,
+              'is-visited': visitedStepSet.has(idx) && activeStepIdx !== idx,
+              'is-model': step.actor === 'model',
+            }"
+            @click="selectStep(idx)"
           >
-            分支 B：模型声明 end_turn（候选终稿）→ 跳过工具，直达 Step 06 退出前终检闸门
-          </span>
-        </div>
-
-        <!-- 7-Node Interactive Pipeline -->
-        <div class="flow-nodes-rail" role="tablist" aria-label="选择链路步骤查看详情">
-          <template v-for="(step, idx) in LIFECYCLE_STEPS" :key="step.id">
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="activeStepIdx === idx"
-              class="flow-node"
-              :class="{
-                'is-active': activeStepIdx === idx,
-                'is-visited': visitedStepSet.has(idx) && activeStepIdx !== idx,
-                'is-model': step.actor === 'model',
-              }"
-              @click="selectStep(idx)"
-            >
-              <span class="node-top">
-                <span class="node-num mono">{{ step.num }}</span>
-                <span class="node-actor-dot" :title="step.actorLabel"></span>
-              </span>
-              <span class="node-title">{{ step.shortTitle }}</span>
-              <span class="node-role">{{ step.actor === 'model' ? 'Model 推理' : 'Harness 控制' }}</span>
-            </button>
-
-            <span
-              v-if="idx < LIFECYCLE_STEPS.length - 1"
-              class="flow-connector"
-              :class="{ 'is-passed': visitedStepSet.has(idx) }"
-              aria-hidden="true"
-            >
-              →
-            </span>
-          </template>
-        </div>
-
-        <!-- Lower loop-back indicator: Step 06 -> Step 02 -->
-        <div class="loop-svg-wrap loop-svg-wrap--bottom" aria-hidden="true">
-          <svg viewBox="0 0 980 54" preserveAspectRatio="none" class="loop-svg">
-            <path
-              ref="pulsePathRef"
-              d="M 770 4 C 770 44, 210 44, 210 4"
-              fill="none"
-              :stroke="isLoopHighlighted ? '#0f766e' : '#a1a1aa'"
-              :stroke-width="isLoopHighlighted ? 2.4 : 1.5"
-              stroke-dasharray="7 5"
-            />
-            <polygon
-              points="205,10 215,10 210,2"
-              :fill="isLoopHighlighted ? '#0f766e' : '#a1a1aa'"
-            />
-          </svg>
-          <span
-            class="loop-caption loop-caption--bottom mono"
-            :class="{ 'is-active': isLoopHighlighted }"
-          >
-            主闭环回跳：Round 1 有新 tool_result 待消化 / Round 2 终检未过打回补测 → 回到 Step 02 重装上下文进入下一轮
-          </span>
+            <span class="station-pill-num mono">{{ step.num }}</span>
+            <span class="station-pill-title">{{ step.shortTitle }}</span>
+          </button>
         </div>
 
         <!-- Synchronized Deep Step Inspector -->
@@ -396,7 +317,7 @@ onUnmounted(() => {
                 >
                   {{ currentStep.actorLabel }}
                 </span>
-                <span class="phase-tag">{{ currentStep.phaseRole }}</span>
+                <span class="phase-tag">{{ currentStep.benchPart }}</span>
               </div>
               <h3 class="inspector-title">{{ currentStep.title }}</h3>
             </div>
@@ -416,12 +337,12 @@ onUnmounted(() => {
           <!-- Input -> Output Contract Strip -->
           <div class="io-strip">
             <div class="io-cell">
-              <span class="io-label mono">IN · 进入本步时的状态</span>
+              <span class="io-label mono">IN · 进入本工位时的状态</span>
               <p>{{ currentStep.inputState }}</p>
             </div>
             <div class="io-arrow" aria-hidden="true">→</div>
             <div class="io-cell">
-              <span class="io-label mono">OUT · 离开本步后的产物</span>
+              <span class="io-label mono">OUT · 离开本工位后的产物</span>
               <p>{{ currentStep.outputState }}</p>
             </div>
           </div>
@@ -433,7 +354,7 @@ onUnmounted(() => {
               <div class="live-stack-panel">
                 <div class="stack-head">
                   <div>
-                    <span class="stack-title">实时上下文消息栈（Live <code class="mono">messages[]</code> Stack）</span>
+                    <span class="stack-title">实时上下文消息栈（与上方物理装置同源联动）</span>
                     <p class="stack-live-note">{{ currentFrame.liveNote }}</p>
                   </div>
                   <span class="stack-count mono">{{ currentFrame.messages.length }} items</span>
@@ -455,7 +376,7 @@ onUnmounted(() => {
                 </ol>
               </div>
 
-              <h4 class="detail-heading">这一步内部具体发生了什么</h4>
+              <h4 class="detail-heading">这一工位内部具体发生了什么</h4>
               <ol class="mechanics-list">
                 <li v-for="(item, i) in currentStep.whatHappens" :key="i">
                   <span class="mech-num mono">{{ currentStep.num }}.{{ i + 1 }}</span>
@@ -497,14 +418,27 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Minimal Language-Agnostic Wire Protocol JSON Slice -->
+        <!-- Synchronized Wire Protocol JSON Slice (live-highlights active primitive!) -->
         <div class="protocol-panel">
           <div class="protocol-code-col">
             <div class="protocol-head">
               <span class="protocol-title">{{ MESSAGES_PROTOCOL_SNIPPET.title }}</span>
               <span class="protocol-badge mono">{{ MESSAGES_PROTOCOL_SNIPPET.badge }}</span>
             </div>
-            <pre class="protocol-pre"><code class="mono">{{ MESSAGES_PROTOCOL_SNIPPET.code }}</code></pre>
+            <div class="protocol-pre mono" role="region" aria-label="实时联动协议报文切片">
+              <div
+                v-for="ln in MESSAGES_PROTOCOL_SNIPPET.lines"
+                :key="ln.num"
+                class="proto-line"
+                :class="{
+                  'is-lit': ln.tag === currentFrame.wireTag && ln.tag !== 'base',
+                  'is-gate-lit': ln.tag === 'gate' && currentFrame.wireTag === 'gate',
+                }"
+              >
+                <span class="proto-ln">{{ String(ln.num).padStart(2, '0') }}</span>
+                <span class="proto-txt">{{ ln.text }}</span>
+              </div>
+            </div>
           </div>
           <div class="protocol-note-col">
             <span class="protocol-note-kicker mono">HOW IT WORKS IN CODE · 看懂 3 个关键原语</span>
@@ -524,12 +458,12 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- Compact 7-Step Quick Reference Table (Redundant prose cards removed) -->
+      <!-- Compact 7-Step Quick Reference Table -->
       <div class="linear-section reveal-card">
         <div class="linear-head">
           <div>
-            <h3 class="linear-title">全链路七步速查表（点击任意行定位上方交互面板）</h3>
-            <p class="linear-sub">快速对照每一步的输入状态、核心职责与流转去向。</p>
+            <h3 class="linear-title">全链路七步速查表（点击任意行定位上方物理试验台）</h3>
+            <p class="linear-sub">快速对照每一步的物理映射部件、输入状态、核心职责与流转去向。</p>
           </div>
         </div>
 
@@ -537,7 +471,7 @@ onUnmounted(() => {
           <table class="study-table">
             <thead>
               <tr>
-                <th>步骤</th>
+                <th>步骤 / 试验台工位</th>
                 <th>执行主体</th>
                 <th>输入状态</th>
                 <th>核心动作</th>
@@ -552,7 +486,10 @@ onUnmounted(() => {
                 :class="{ 'is-current': activeStepIdx === idx }"
                 @click="selectStep(idx)"
               >
-                <td class="mono step-col-cell"><strong>{{ step.num }}</strong> · {{ step.shortTitle }}</td>
+                <td class="mono step-col-cell">
+                  <strong>{{ step.num }}</strong> · {{ step.shortTitle }}
+                  <span class="table-part-sub">{{ step.benchPart }}</span>
+                </td>
                 <td>
                   <span
                     class="mini-actor"
@@ -652,7 +589,7 @@ onUnmounted(() => {
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 28px 30px 30px;
+  padding: 26px 28px 28px;
   box-shadow: var(--shadow-elevated);
   margin-bottom: 36px;
 }
@@ -662,47 +599,59 @@ onUnmounted(() => {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  padding-bottom: 16px;
+  gap: 12px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
-.flow-legend {
+.regime-switcher {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
+  gap: 6px;
 }
 
-.legend-chip {
+.regime-pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 0.8rem;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-canvas);
   color: var(--ink-secondary);
+  font-size: 0.81rem;
+  font-weight: 600;
 }
 
-.dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+.regime-pill:hover {
+  color: var(--ink-primary);
+  background-color: var(--surface-subtle);
 }
 
-.dot--harness {
+.regime-code {
+  font-size: 0.69rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--surface-subtle);
+  color: var(--ink-muted);
+}
+
+.regime-pill.is-active {
   background-color: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #ffffff;
 }
 
-.dot--model {
-  background-color: var(--accent-primary);
+.regime-pill.is-active .regime-code {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
-.line-dash {
-  display: inline-block;
-  width: 18px;
-  height: 0;
-  border-top: 2px dashed var(--accent-primary);
+.regime-pill.is-alert.is-active {
+  background-color: var(--risk-ink);
+  border-color: var(--risk-ink);
 }
 
 .flow-playback {
@@ -712,44 +661,14 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.round-switcher {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  background-color: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  gap: 3px;
-}
-
-.round-pill {
-  border: none;
-  background: transparent;
-  min-height: 38px;
-  padding: 6px 11px;
-  border-radius: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-}
-
-.round-pill:hover {
-  color: var(--ink-primary);
-}
-
-.round-pill.is-active {
-  background-color: var(--surface-card);
-  color: var(--accent-primary);
-  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.08);
-}
-
 .ctrl-btn {
-  min-height: var(--tap-min);
-  padding: 8px 14px;
+  min-height: 40px;
+  padding: 7px 13px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
 }
 
@@ -774,7 +693,7 @@ onUnmounted(() => {
   color: #ffffff;
 }
 
-/* 2-Round Live Status Bar */
+/* Status strip */
 .replay-status-bar {
   display: flex;
   flex-wrap: wrap;
@@ -785,7 +704,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   background-color: var(--surface-canvas);
   border: 1px solid var(--border-subtle);
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .replay-meta {
@@ -811,13 +730,13 @@ onUnmounted(() => {
 }
 
 .round-name {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: var(--ink-primary);
 }
 
 .transition-pill {
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 600;
   color: var(--ink-secondary);
   background-color: var(--surface-subtle);
@@ -838,158 +757,71 @@ onUnmounted(() => {
   border-color: var(--risk-border);
 }
 
-/* Loop SVG paths */
-.loop-svg-wrap {
-  position: relative;
+.regime-brief {
+  font-size: 0.84rem;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+  margin-bottom: 14px;
+}
+
+.regime-brief strong {
+  color: var(--ink-primary);
+}
+
+/* Compact 7-station selector strip under the Anatomy rig */
+.station-index-bar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  margin: 14px 0 20px;
+}
+
+.station-pill {
   display: flex;
-  flex-direction: column;
   align-items: center;
-}
-
-.loop-svg-wrap--top {
-  margin-bottom: 6px;
-}
-
-.loop-svg-wrap--bottom {
-  margin-top: 6px;
-  margin-bottom: 22px;
-}
-
-.loop-svg {
-  width: 100%;
-  height: 38px;
-  display: block;
-}
-
-.loop-caption {
-  font-size: 0.74rem;
-  color: var(--ink-muted);
-  text-align: center;
-  padding: 3px 12px;
-  border-radius: var(--radius-pill);
-  transition: color 0.2s ease, background-color 0.2s ease;
-}
-
-.loop-caption.is-active {
-  color: var(--accent-primary);
-  background-color: var(--accent-primary-soft);
-}
-
-/* 7 nodes horizontal rail */
-.flow-nodes-rail {
-  display: flex;
-  align-items: stretch;
+  justify-content: center;
   gap: 6px;
-}
-
-.flow-node {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 82px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  text-align: left;
-  padding: 13px 12px;
-  border-radius: var(--radius-md);
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
   background-color: var(--surface-canvas);
-  border: 1.5px solid var(--border-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
-.flow-node:hover {
+.station-pill:hover {
   border-color: var(--border-strong);
-  transform: translateY(-2px);
+  color: var(--ink-primary);
 }
 
-.flow-node.is-visited {
-  border-color: var(--border-strong);
+.station-pill.is-visited {
   background-color: var(--surface-subtle);
+  border-color: var(--border-strong);
 }
 
-.flow-node.is-model {
+.station-pill.is-model {
   background-color: var(--accent-primary-soft);
   border-color: var(--accent-primary-border);
+  color: var(--accent-primary);
 }
 
-.flow-node.is-active {
+.station-pill.is-active {
   background-color: var(--ink-primary);
   border-color: var(--ink-primary);
-  box-shadow: 0 12px 24px -12px rgba(24, 24, 27, 0.45);
-  transform: translateY(-2px);
-}
-
-.flow-node.is-model.is-active {
-  background-color: var(--accent-primary);
-  border-color: var(--accent-primary);
-}
-
-.node-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.node-num {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-
-.flow-node.is-active .node-num {
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.node-actor-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: var(--ink-primary);
-  will-change: transform, opacity;
-}
-
-.flow-node.is-model .node-actor-dot {
-  background-color: var(--accent-primary);
-}
-
-.flow-node.is-active .node-actor-dot {
-  background-color: #ffffff;
-}
-
-.node-title {
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-  line-height: 1.3;
-}
-
-.flow-node.is-active .node-title {
   color: #ffffff;
 }
 
-.node-role {
-  font-size: 0.73rem;
-  color: var(--ink-muted);
+.station-pill.is-model.is-active {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
 }
 
-.flow-node.is-active .node-role {
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.flow-connector {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: 0.86rem;
-  color: var(--ink-muted);
-  opacity: 0.55;
-  flex-shrink: 0;
-}
-
-.flow-connector.is-passed {
-  color: var(--accent-primary);
-  opacity: 1;
+.station-pill-num {
+  font-size: 0.7rem;
+  opacity: 0.75;
 }
 
 /* Deep Inspector */
@@ -1196,12 +1028,7 @@ onUnmounted(() => {
   border-left-color: var(--ink-muted);
 }
 
-.stack-msg--new {
-  background-color: var(--accent-primary-soft);
-  border-color: var(--accent-primary-border);
-  border-left-color: var(--accent-primary);
-}
-
+.stack-msg--new,
 .stack-msg--offloaded {
   background-color: var(--accent-primary-soft);
   border-color: var(--accent-primary-border);
@@ -1377,10 +1204,10 @@ onUnmounted(() => {
   color: #881337;
 }
 
-/* Wire Protocol JSON Slice */
+/* Wire Protocol JSON Slice with synchronized live line highlights */
 .protocol-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.85fr);
   gap: 20px;
   margin-top: 20px;
   padding: 20px 22px;
@@ -1417,14 +1244,49 @@ onUnmounted(() => {
 
 .protocol-pre {
   margin: 0;
-  padding: 14px 16px;
+  padding: 12px 0;
   border-radius: var(--radius-sm);
   background-color: #18181b;
-  color: #e4e4e7;
-  font-size: 0.78rem;
-  line-height: 1.6;
+  color: #d4d4d8;
+  font-size: 0.77rem;
+  line-height: 1.62;
   overflow-x: auto;
   border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.proto-line {
+  display: flex;
+  gap: 12px;
+  padding: 1px 14px;
+  border-left: 2.5px solid transparent;
+  transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+  white-space: pre;
+}
+
+.proto-line.is-lit {
+  background-color: rgba(15, 118, 110, 0.24);
+  border-left-color: #2dd4bf;
+  color: #ffffff;
+}
+
+.proto-line.is-gate-lit {
+  background-color: rgba(190, 18, 60, 0.26);
+  border-left-color: #fb7185;
+  color: #ffffff;
+}
+
+.proto-ln {
+  color: #71717a;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.proto-line.is-lit .proto-ln {
+  color: #5eead4;
+}
+
+.proto-line.is-gate-lit .proto-ln {
+  color: #fda4af;
 }
 
 .protocol-note-col {
@@ -1508,6 +1370,15 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.table-part-sub {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
 .mini-actor {
   display: inline-block;
   font-family: var(--font-mono);
@@ -1540,50 +1411,26 @@ onUnmounted(() => {
     align-items: flex-start;
   }
 
-  .flow-nodes-rail {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .flow-connector,
-  .loop-svg {
-    display: none;
-  }
-
-  .loop-svg-wrap--top {
-    margin-bottom: 10px;
-  }
-
-  .loop-svg-wrap--bottom {
-    margin-top: 10px;
+  .station-index-bar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 768px) {
-  .flow-nodes-rail {
-    grid-template-columns: 1fr;
+  .station-index-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .flow-playback {
     width: 100%;
     display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .round-switcher {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .round-pill {
-    min-height: var(--tap-min);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .flow-board,
   .step-inspector,
   .protocol-panel {
-    padding: 18px 16px;
+    padding: 18px 14px;
   }
 
   .io-strip {

@@ -2,6 +2,7 @@
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import gsap from 'gsap'
 import CiteLink from './CiteLink.vue'
+import RedTeamAnatomy from './anatomy/RedTeamAnatomy.vue'
 import { BUILD_STAGES } from '../data/part2Data'
 import {
   PART4_META,
@@ -323,6 +324,16 @@ const selectMilestone = async (id, scrollIntoCode = true) => {
   const lineEl = vp.querySelector(`[data-line="${target.startLine}"]`)
   if (lineEl) {
     vp.scrollTo({ top: Math.max(0, lineEl.offsetTop - 16), behavior: 'smooth' })
+  }
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const focusedLines = vp.querySelectorAll('.code-line.is-focused')
+    if (focusedLines.length) {
+      gsap.fromTo(
+        focusedLines,
+        { x: -6, opacity: 0.65 },
+        { x: 0, opacity: 1, duration: 0.36, stagger: 0.008, ease: 'power3.out', clearProps: 'transform,opacity' }
+      )
+    }
   }
 }
 
@@ -751,10 +762,12 @@ onUnmounted(() => {
           <div class="redteam-head">
             <div>
               <span class="panel-kicker mono">4.3B · RED-TEAM VERIFICATION DRILLS</span>
-              <h4 class="panel-title">5 个高频翻车场景：拿去直接轰炸你的本地 v0.1</h4>
+              <h4 class="panel-title">5 个高频翻车场景：实弹轰炸你的本地 v0.1 护栏</h4>
             </div>
-            <span class="redteam-hint">选中任意演练，复制 Prompt 测试“无护栏 vs 加最小护栏”差异</span>
+            <span class="redteam-hint">切换“护栏 ON / OFF”并点击发射载荷，直观看懂无护栏与最小护栏的物理落差</span>
           </div>
+
+          <RedTeamAnatomy :drill="activeDrill" @jump-milestone="jumpToMilestone" />
 
           <div class="redteam-workbench">
             <div class="drill-rail" role="tablist" aria-label="选择红队攻防演练">

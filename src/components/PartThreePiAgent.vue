@@ -1,7 +1,10 @@
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onUnmounted } from 'vue'
 import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import CiteLink from './CiteLink.vue'
+import PiStackAnatomy from './anatomy/PiStackAnatomy.vue'
+import PiTreeAnatomy from './anatomy/PiTreeAnatomy.vue'
 import {
   PART3_META,
   PART3_POSITIONING,
@@ -17,7 +20,90 @@ import {
 // 3.1 Four-layer architecture interactive state (top-down display, default pi-agent-core)
 const layersTopDown = computed(() => [...PART3_POSITIONING.layers].reverse())
 const selectedLayerId = ref('pi-agent-core')
+const headlessMode = ref(false)
 const layerDetailRef = ref(null)
+
+// 3.1 Interactive Steering vs Follow-up live timing micro-lab
+const queuePhase = ref('idle') // 'idle' | 'llm' | 't1' | 't2' | 'steer_inject' | 'end_turn' | 'followup_pop' | 'done'
+const pendingSteering = ref(false)
+const pendingFollowup = ref(false)
+const queueLog = ref('点击「启动一轮工具批次」，在 T1/T2 执行中途试试注入 Steering 或排入 Follow-up，观察两者生效时机差异。')
+let queueTimer = null
+
+const stopQueueLab = () => {
+  if (queueTimer) {
+    clearTimeout(queueTimer)
+    queueTimer = null
+  }
+}
+
+const advanceQueuePhase = () => {
+  if (queuePhase.value === 'llm') {
+    queuePhase.value = 't1'
+    queueLog.value = '正在执行工具 T1（read）：此时你可以点击「⚡ 注入 Steering」或「⏭ 排入 Follow-up」插队测试。'
+    queueTimer = setTimeout(advanceQueuePhase, 1500)
+  } else if (queuePhase.value === 't1') {
+    queuePhase.value = 't2'
+    queueLog.value = pendingSteering.value
+      ? '正在执行同批工具 T2（edit）：现行内核（commit 208a2cc 后）不会粗暴腰斩 T2，待整批收口后立即注入 Steering！'
+      : '正在执行同批工具 T2（edit）：批次尚未结束，仍可点击按钮注入队列。'
+    queueTimer = setTimeout(advanceQueuePhase, 1500)
+  } else if (queuePhase.value === 't2') {
+    if (pendingSteering.value) {
+      queuePhase.value = 'steer_inject'
+      pendingSteering.value = false
+      queueLog.value = '⚡ 批次完成！Steering 抢在下一轮 LLM 推理前立即注入纠偏指令，扭转后续方向（无需等本轮自然 end_turn）。'
+      queueTimer = setTimeout(() => {
+        queuePhase.value = 'done'
+      }, 2200)
+    } else {
+      queuePhase.value = 'end_turn'
+      queueLog.value = '工具批次完成 → 下一轮模型自然收敛输出 end_turn 并进入空闲态。'
+      queueTimer = setTimeout(advanceQueuePhase, 1400)
+    }
+  } else if (queuePhase.value === 'end_turn') {
+    if (pendingFollowup.value) {
+      queuePhase.value = 'followup_pop'
+      pendingFollowup.value = false
+      queueLog.value = '⏭ 检测到代理已自然空闲！Follow-up 队列按顺序弹出新任务，开启下一轮独立循环。'
+      queueTimer = setTimeout(() => {
+        queuePhase.value = 'done'
+      }, 2200)
+    } else {
+      queuePhase.value = 'done'
+      queueLog.value = '本轮自然结束（无插队指令）。可重新启动批次并中途点击 Steering 或 Follow-up 对比。'
+    }
+  }
+}
+
+const startQueueLab = () => {
+  stopQueueLab()
+  pendingSteering.value = false
+  pendingFollowup.value = false
+  queuePhase.value = 'llm'
+  queueLog.value = 'LLM 推理完成，派发含 2 个工具的批次 [T1, T2]……'
+  queueTimer = setTimeout(advanceQueuePhase, 900)
+}
+
+const injectSteering = () => {
+  if (queuePhase.value === 'idle' || queuePhase.value === 'done') {
+    startQueueLab()
+  }
+  pendingSteering.value = true
+  queueLog.value = '⚡ 已按 Enter 注入 Steering！它正在排队等待当前工具批次（T1 → T2）收口，随后立刻抢占下轮推理。'
+}
+
+const enqueueFollowup = () => {
+  if (queuePhase.value === 'idle' || queuePhase.value === 'done') {
+    startQueueLab()
+  }
+  pendingFollowup.value = true
+  queueLog.value = '⏭ 已按 Alt+Enter 排入 Follow-up！它不会打断当前任务，而是静候本轮自然 end_turn 空闲后再顺延启动。'
+}
+
+onUnmounted(() => {
+  stopQueueLab()
+})
 
 const selectedLayer = computed(
   () =>
@@ -93,6 +179,7 @@ const switchMapView = (mode) => {
   if (mode === mapViewMode.value) return
   mapViewMode.value = mode
   animatePanel(mapDetailRef)
+  nextTick(() => ScrollTrigger.refresh())
 }
 
 const selectTreeNode = (id) => {
@@ -174,31 +261,40 @@ const selectMode = (id) => {
           </div>
         </div>
 
-        <!-- Interactive 4-Layer Architecture Explorer -->
+        <!-- Interactive 4-Layer Architecture Explorer + Anatomy 4-Tier Modular Chassis -->
         <div class="arch-explorer">
           <div class="arch-stack-col">
             <div class="explorer-head">
               <span class="mono explorer-kicker">PI-MONO FOUR-LAYER STACK</span>
               <span class="epistemic-badge epistemic-badge--source badge-inline">公开资料事实</span>
-              <span class="explorer-hint">自上而下依赖 · 点击检视职责</span>
+              <span class="explorer-hint">点击等轴测抽屉或下方标签检视</span>
             </div>
 
-            <div class="arch-stack" role="tablist" aria-label="Pi Agent 四层架构">
+            <PiStackAnatomy
+              :selected-layer-id="selectedLayerId"
+              :headless-mode="headlessMode"
+              @select-layer="selectLayer"
+              @toggle-headless="headlessMode = !headlessMode"
+            />
+
+            <div class="arch-stack arch-stack--compact" role="tablist" aria-label="Pi Agent 四层架构">
               <button
                 v-for="layer in layersTopDown"
                 :key="layer.id"
                 type="button"
                 role="tab"
                 :aria-selected="selectedLayerId === layer.id"
-                class="arch-layer-btn"
-                :class="{ 'is-selected': selectedLayerId === layer.id }"
+                class="arch-layer-btn arch-layer-btn--mini"
+                :class="{
+                  'is-selected': selectedLayerId === layer.id,
+                  'is-detached-btn': layer.id === 'pi-tui' && headlessMode,
+                }"
                 @click="selectLayer(layer.id)"
               >
                 <span class="arch-layer-top">
                   <span class="arch-order mono">{{ layer.order }}</span>
-                  <span class="arch-dep">{{ layer.dependsOn }}</span>
+                  <span class="arch-name mono">{{ layer.name }}</span>
                 </span>
-                <span class="arch-name mono">{{ layer.name }}</span>
                 <span class="arch-role">{{ layer.role }}</span>
               </button>
             </div>
@@ -282,6 +378,62 @@ const selectMode = (id) => {
               </ol>
               <p class="queue-track-note">{{ track.note }}</p>
             </div>
+          </div>
+
+          <!-- Playable Steering vs Follow-up Timing Micro-Lab -->
+          <div class="queue-lab-box" role="region" aria-label="Steering 与 Follow-up 实时插队微实验">
+            <div class="queue-lab-head">
+              <div class="queue-lab-actions">
+                <button type="button" class="lab-btn lab-btn--run" @click="startQueueLab">
+                  ▶ 启动工具批次 (T1 → T2)
+                </button>
+                <button
+                  type="button"
+                  class="lab-btn lab-btn--steer"
+                  :class="{ 'is-armed': pendingSteering }"
+                  @click="injectSteering"
+                >
+                  ⚡ 注入 Steering (Enter)
+                </button>
+                <button
+                  type="button"
+                  class="lab-btn lab-btn--follow"
+                  :class="{ 'is-armed': pendingFollowup }"
+                  @click="enqueueFollowup"
+                >
+                  ⏭ 排入 Follow-up (Alt+Enter)
+                </button>
+              </div>
+              <span class="mono queue-lab-state">
+                STATE: {{ queuePhase.toUpperCase() }}
+              </span>
+            </div>
+
+            <div class="queue-lab-rail" aria-hidden="true">
+              <span class="lab-node" :class="{ 'is-on': queuePhase === 'llm' }">LLM 推理</span>
+              <span class="lab-arrow">→</span>
+              <span class="lab-node" :class="{ 'is-on': queuePhase === 't1' }">工具 T1</span>
+              <span class="lab-arrow">→</span>
+              <span class="lab-node" :class="{ 'is-on': queuePhase === 't2' }">工具 T2</span>
+              <span class="lab-arrow">→</span>
+              <span
+                class="lab-node lab-node--steer"
+                :class="{ 'is-on': queuePhase === 'steer_inject', 'is-queued': pendingSteering }"
+              >
+                ⚡ Steering 抢占
+              </span>
+              <span class="lab-sep">/</span>
+              <span class="lab-node" :class="{ 'is-on': queuePhase === 'end_turn' }">自然 end_turn</span>
+              <span class="lab-arrow">→</span>
+              <span
+                class="lab-node lab-node--follow"
+                :class="{ 'is-on': queuePhase === 'followup_pop', 'is-queued': pendingFollowup }"
+              >
+                ⏭ Follow-up 顺延
+              </span>
+            </div>
+
+            <p class="queue-lab-log" aria-live="polite">{{ queueLog }}</p>
           </div>
         </div>
 
@@ -599,55 +751,27 @@ const selectMode = (id) => {
           <div class="tree-workbench">
             <div class="tree-canvas-wrap">
               <div class="tree-legend">
-                <span class="demo-badge">教学示例场景</span>
+                <span class="demo-badge">教学示例场景 · Anatomy 道岔装置</span>
                 <span class="tree-legend-item"><i class="t-dot t-dot--active"></i>当前干净主线上下文</span>
                 <span class="tree-legend-item"><i class="t-dot t-dot--abandoned"></i>已隔离的踩坑废弃支线</span>
                 <span class="tree-legend-item"><i class="t-dot t-dot--side"></i>旁路探索支线</span>
               </div>
 
-              <svg
-                viewBox="0 0 740 242"
-                class="tree-svg"
-                role="img"
-                aria-label="Pi JSONL 树状会话分支交互示意图"
-              >
-                <!-- Edges -->
-                <!-- N1 -> N2 -->
-                <path
-                  d="M 110 120 L 230 120"
-                  class="tree-edge"
-                  :class="{ 'is-path': isNodeOnPath('diag') }"
-                />
-                <!-- N2 -> N3a (abandoned) -->
-                <path
-                  d="M 282 114 C 340 114, 355 52, 420 52"
-                  class="tree-edge tree-edge--abandoned"
-                  :class="{ 'is-path': isNodeOnPath('fail-a') }"
-                />
-                <!-- N2 -> N3b (active fix) -->
-                <path
-                  d="M 282 120 L 420 120"
-                  class="tree-edge"
-                  :class="{ 'is-path': isNodeOnPath('fix-b') }"
-                />
-                <!-- N3b -> N4 (verified) -->
-                <path
-                  d="M 472 120 L 620 120"
-                  class="tree-edge"
-                  :class="{ 'is-path': isNodeOnPath('verified') }"
-                />
-                <!-- N2 -> N3c (side quest) -->
-                <path
-                  d="M 282 126 C 340 126, 355 192, 420 192"
-                  class="tree-edge tree-edge--side"
-                  :class="{ 'is-path': isNodeOnPath('side-quest') }"
-                />
+              <PiTreeAnatomy
+                :nodes="PART3_TREE_SESSIONS.nodes"
+                :selected-node-id="selectedTreeNodeId"
+                :active-branch-path-ids="activeBranchPathIds"
+                @select-node="selectTreeNode"
+              />
 
-                <!-- Interactive Nodes -->
-                <g
+              <div class="tree-node-pills" role="tablist" aria-label="快捷切换树状会话节点">
+                <button
                   v-for="node in PART3_TREE_SESSIONS.nodes"
-                  :key="node.id"
-                  class="tree-node-group"
+                  :key="`pill-${node.id}`"
+                  type="button"
+                  role="tab"
+                  :aria-selected="selectedTreeNodeId === node.id"
+                  class="tree-pill-btn"
                   :class="[
                     `is-${node.kind}`,
                     {
@@ -655,30 +779,11 @@ const selectMode = (id) => {
                       'is-on-path': isNodeOnPath(node.id),
                     },
                   ]"
-                  tabindex="0"
-                  role="button"
-                  :aria-label="`查看会话节点：${node.label}`"
                   @click="selectTreeNode(node.id)"
-                  @keydown.enter.prevent="selectTreeNode(node.id)"
-                  @keydown.space.prevent="selectTreeNode(node.id)"
                 >
-                  <circle :cx="node.x" :cy="node.y" r="24" class="tree-node-halo" />
-                  <circle :cx="node.x" :cy="node.y" r="14" class="tree-node-circle" />
-                  <text :x="node.x" :y="node.y + 4" text-anchor="middle" class="tree-node-code mono">
-                    {{ node.label.split(' ')[0] }}
-                  </text>
-                  <text
-                    :x="node.x"
-                    :y="node.kind === 'abandoned' ? node.y - 24 : node.y + 34"
-                    text-anchor="middle"
-                    class="tree-node-caption"
-                  >
-                    {{ node.label.split('· ')[1] }}
-                  </text>
-                </g>
-              </svg>
-
-              <p class="tree-click-hint">点击上方任意树节点，查看该节点向模型回溯组装的上下文路径</p>
+                  {{ node.label }}
+                </button>
+              </div>
             </div>
 
             <div ref="treeDetailRef" class="tree-inspector">
@@ -2672,6 +2777,196 @@ const selectMode = (id) => {
   color: var(--ink-muted);
   line-height: 1.45;
   margin-top: 2px;
+}
+
+/* Compact stack tabs under Anatomy chassis */
+.arch-stack--compact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.arch-layer-btn--mini {
+  min-height: 58px;
+  padding: 9px 11px;
+}
+
+.arch-layer-btn--mini .arch-name {
+  font-size: 0.84rem;
+}
+
+.arch-layer-btn--mini .arch-role {
+  font-size: 0.74rem;
+}
+
+.arch-layer-btn.is-detached-btn {
+  opacity: 0.48;
+  border-style: dashed;
+}
+
+/* Interactive Steering vs Follow-up Queue Timing Micro-Lab */
+.queue-lab-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.queue-lab-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.queue-lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.lab-btn {
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.lab-btn--run {
+  background-color: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #ffffff;
+}
+
+.lab-btn--steer.is-armed {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.lab-btn--follow.is-armed {
+  background-color: var(--surface-subtle);
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.queue-lab-state {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.queue-lab-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.lab-node {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, transform 200ms ease;
+}
+
+.lab-node.is-on {
+  background-color: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.lab-node--steer.is-queued {
+  border-color: var(--accent-primary);
+  border-style: dashed;
+  color: var(--accent-primary);
+}
+
+.lab-node--steer.is-on {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.lab-node--follow.is-queued {
+  border-color: var(--ink-primary);
+  border-style: dashed;
+  color: var(--ink-primary);
+}
+
+.lab-arrow,
+.lab-sep {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.queue-lab-log {
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--ink-primary);
+}
+
+/* Tree Node Quick-Selector Pills */
+.tree-node-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.tree-pill-btn {
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--surface-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.tree-pill-btn.is-on-path {
+  border-color: var(--accent-primary-border);
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+
+.tree-pill-btn.is-abandoned.is-on-path,
+.tree-pill-btn.is-abandoned.is-selected {
+  border-color: var(--risk-border);
+  background-color: var(--risk-bg);
+  color: var(--risk-ink);
+}
+
+.tree-pill-btn.is-selected {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.tree-pill-btn.is-abandoned.is-selected {
+  background-color: var(--risk-ink);
+  border-color: var(--risk-ink);
+  color: #ffffff;
 }
 
 /* Responsive Breakpoints */
