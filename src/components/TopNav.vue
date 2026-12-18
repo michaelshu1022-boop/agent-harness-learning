@@ -13,6 +13,7 @@ const mobileMenuOpen = ref(false)
 const navItems = [
   { id: 'part-1', num: '01', label: '核心认知' },
   { id: 'execution-flow', num: 'FLOW', label: '执行链路' },
+  { id: 'playground', num: 'PLAY', label: '交互沙盒' },
   { id: 'part-2', num: '02', label: '从零到一' },
   { id: 'part-3', num: '03', label: 'Pi Agent' },
   { id: 'part-4', num: '04', label: '动手实战' },
@@ -155,7 +156,7 @@ const closeMobileMenu = () => {
 .nav-links--desktop {
   display: flex;
   align-items: center;
-  gap: clamp(14px, 1.8vw, 22px);
+  gap: clamp(12px, 1.45vw, 20px);
 }
 
 .nav-link {
@@ -261,7 +262,7 @@ const closeMobileMenu = () => {
   font-weight: 600;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1080px) {
   .nav-inner {
     gap: 10px;
   }

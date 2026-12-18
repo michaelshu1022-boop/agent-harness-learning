@@ -6,6 +6,7 @@ import TopNav from './components/TopNav.vue'
 import HeroSection from './components/HeroSection.vue'
 import PartOneConcepts from './components/PartOneConcepts.vue'
 import ExecutionLifecycle from './components/ExecutionLifecycle.vue'
+import AgentPlayground from './components/AgentPlayground.vue'
 import PartTwoRoadmap from './components/PartTwoRoadmap.vue'
 import PartThreePiAgent from './components/PartThreePiAgent.vue'
 import PartFourHandsOn from './components/PartFourHandsOn.vue'
@@ -45,7 +46,7 @@ onMounted(() => {
       }
 
       // 2. Top-to-bottom chapter tracking for sticky TopNav sync
-      const sectionIds = ['part-1', 'execution-flow', 'part-2', 'part-3', 'part-4', 'sources']
+      const sectionIds = ['part-1', 'execution-flow', 'playground', 'part-2', 'part-3', 'part-4', 'sources']
       sectionIds.forEach((id) => {
         const el = document.getElementById(id)
         if (!el) return
@@ -154,6 +155,7 @@ onUnmounted(() => {
       <HeroSection />
       <PartOneConcepts />
       <ExecutionLifecycle />
+      <AgentPlayground />
       <PartTwoRoadmap />
       <PartThreePiAgent />
       <PartFourHandsOn />

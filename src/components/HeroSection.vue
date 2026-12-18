@@ -50,6 +50,7 @@ const selectLayer = async (id) => {
           <div class="hero-toc hero-anim" aria-label="本页章节导览">
             <a href="#part-1" class="toc-link"><span class="mono">01</span> 核心认知与来源对照</a>
             <a href="#execution-flow" class="toc-link"><span class="mono">FLOW</span> 7 步端到端执行链路</a>
+            <a href="#playground" class="toc-link"><span class="mono">PLAY</span> 交互沙盒与模型调用可视化</a>
             <a href="#part-2" class="toc-link"><span class="mono">02</span> 从零到一设计与验收</a>
             <a href="#part-3" class="toc-link"><span class="mono">03</span> 彻底吃透 Pi Agent</a>
             <a href="#part-4" class="toc-link toc-link--capstone"><span class="mono">04</span> 动手打造最小 Harness</a>
@@ -218,7 +219,7 @@ const selectLayer = async (id) => {
   gap: 8px 18px;
   padding-top: 20px;
   border-top: 1px solid var(--border-subtle);
-  max-width: 520px;
+  max-width: 560px;
 }
 
 .toc-link {
@@ -242,7 +243,6 @@ const selectLayer = async (id) => {
 }
 
 .toc-link--capstone {
-  grid-column: 1 / -1;
   color: var(--ink-primary);
   font-weight: 600;
 }
