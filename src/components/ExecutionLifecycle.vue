@@ -6,13 +6,15 @@ import {
   LIFECYCLE_OVERVIEW,
   LIFECYCLE_SCENARIOS,
   LIFECYCLE_STEPS,
+  LIFECYCLE_REPLAY_FRAMES,
+  MESSAGES_PROTOCOL_SNIPPET,
 } from '../data/lifecycleData'
 
-const activeStepIdx = ref(0)
+const activeFrameIdx = ref(0)
 const activeScenario = ref('happy') // 'happy' | 'guardrail'
 const isPlaying = ref(false)
-const showFullLinear = ref(false)
 const inspectorRef = ref(null)
+const stackListRef = ref(null)
 const scenarioBoxRef = ref(null)
 const pulsePathRef = ref(null)
 const flowBoardRef = ref(null)
@@ -21,6 +23,10 @@ let playTimer = null
 let loopTween = null
 let activeDotTween = null
 
+const totalFrames = LIFECYCLE_REPLAY_FRAMES.length
+
+const currentFrame = computed(() => LIFECYCLE_REPLAY_FRAMES[activeFrameIdx.value])
+const activeStepIdx = computed(() => currentFrame.value.stepIdx)
 const currentStep = computed(() => LIFECYCLE_STEPS[activeStepIdx.value])
 
 const currentScenarioText = computed(() =>
@@ -29,10 +35,16 @@ const currentScenarioText = computed(() =>
     : currentStep.value.scenarioGuardrail
 )
 
-const isLoopHighlighted = computed(() => activeStepIdx.value >= 1 && activeStepIdx.value <= 5)
-const isEndTurnBypassHighlighted = computed(
-  () => activeStepIdx.value === 2 || activeStepIdx.value === 5
-)
+const isLoopHighlighted = computed(() => currentFrame.value.highlightLoopBack)
+const isEndTurnBypassHighlighted = computed(() => currentFrame.value.highlightBypass)
+
+const visitedStepSet = computed(() => {
+  const visited = new Set()
+  for (let i = 0; i < activeFrameIdx.value; i++) {
+    visited.add(LIFECYCLE_REPLAY_FRAMES[i].stepIdx)
+  }
+  return visited
+})
 
 const stopAutoPlay = () => {
   isPlaying.value = false
@@ -73,42 +85,65 @@ const animateInspector = async () => {
   if (inspectorRef.value) {
     gsap.fromTo(
       inspectorRef.value,
-      { opacity: 0, y: 14 },
-      { opacity: 1, y: 0, duration: 0.42, ease: 'power4.out' }
+      { opacity: 0.4, y: 10 },
+      { opacity: 1, y: 0, duration: 0.36, ease: 'power4.out', clearProps: 'transform,opacity' }
     )
-    const bars = inspectorRef.value.querySelectorAll('.slot-bar')
-    if (bars.length) {
+  }
+  if (stackListRef.value) {
+    const items = stackListRef.value.querySelectorAll('.stack-msg-item')
+    if (items.length) {
       gsap.fromTo(
-        bars,
-        { scaleX: 0.28, opacity: 0.35 },
+        items,
+        { opacity: 0, y: 10 },
         {
-          scaleX: 1,
           opacity: 1,
-          duration: 0.44,
+          y: 0,
+          duration: 0.38,
           stagger: 0.045,
           ease: 'power4.out',
-          transformOrigin: 'left center',
+          clearProps: 'transform,opacity',
         }
       )
     }
   }
 }
 
-const selectStep = async (idx, fromAuto = false) => {
+const selectFrame = async (frameIdx, fromAuto = false) => {
   if (!fromAuto) stopAutoPlay()
-  if (idx < 0 || idx >= LIFECYCLE_STEPS.length) return
-  if (idx === activeStepIdx.value && !fromAuto) return
-  activeStepIdx.value = idx
+  if (frameIdx < 0 || frameIdx >= totalFrames) return
+  if (frameIdx === activeFrameIdx.value && !fromAuto) return
+  activeFrameIdx.value = frameIdx
   await animateInspector()
 }
 
-const nextStep = () => {
-  const next = activeStepIdx.value < LIFECYCLE_STEPS.length - 1 ? activeStepIdx.value + 1 : 0
-  selectStep(next)
+// Clicking any of the 7 nodes jumps to the best matching frame (preferring current round if available)
+const selectStep = (stepIdx) => {
+  const curRound = currentFrame.value.round
+  let targetIdx = LIFECYCLE_REPLAY_FRAMES.findIndex(
+    (f) => f.stepIdx === stepIdx && f.round === curRound
+  )
+  if (targetIdx === -1) {
+    targetIdx = LIFECYCLE_REPLAY_FRAMES.findIndex((f) => f.stepIdx === stepIdx)
+  }
+  if (targetIdx !== -1) {
+    selectFrame(targetIdx)
+  }
 }
 
-const prevStep = () => {
-  if (activeStepIdx.value > 0) selectStep(activeStepIdx.value - 1)
+const jumpToRound = (roundNum) => {
+  const targetIdx = LIFECYCLE_REPLAY_FRAMES.findIndex((f) => f.round === roundNum)
+  if (targetIdx !== -1) {
+    selectFrame(targetIdx)
+  }
+}
+
+const nextFrame = () => {
+  const next = activeFrameIdx.value < totalFrames - 1 ? activeFrameIdx.value + 1 : 0
+  selectFrame(next)
+}
+
+const prevFrame = () => {
+  if (activeFrameIdx.value > 0) selectFrame(activeFrameIdx.value - 1)
 }
 
 const toggleAutoPlay = () => {
@@ -118,9 +153,9 @@ const toggleAutoPlay = () => {
   }
   isPlaying.value = true
   playTimer = setInterval(() => {
-    const next = activeStepIdx.value < LIFECYCLE_STEPS.length - 1 ? activeStepIdx.value + 1 : 0
-    selectStep(next, true)
-  }, 2900)
+    const next = activeFrameIdx.value < totalFrames - 1 ? activeFrameIdx.value + 1 : 0
+    selectFrame(next, true)
+  }, 3000)
 }
 
 const switchScenario = async (id) => {
@@ -131,7 +166,7 @@ const switchScenario = async (id) => {
     gsap.fromTo(
       scenarioBoxRef.value,
       { opacity: 0.25, y: 8 },
-      { opacity: 1, y: 0, duration: 0.34, ease: 'power4.out' }
+      { opacity: 1, y: 0, duration: 0.34, ease: 'power4.out', clearProps: 'transform,opacity' }
     )
   }
 }
@@ -160,7 +195,12 @@ onUnmounted(() => {
   <section id="execution-flow" class="section-block lifecycle-section reveal-section">
     <div class="container">
       <header class="section-header">
-        <span class="section-eyebrow">{{ LIFECYCLE_OVERVIEW.eyebrow }}</span>
+        <div class="header-eyebrow-row">
+          <span class="section-eyebrow">{{ LIFECYCLE_OVERVIEW.eyebrow }}</span>
+          <span class="epistemic-badge epistemic-badge--synthesis">
+            {{ LIFECYCLE_OVERVIEW.synthesisTag }}
+          </span>
+        </div>
         <h2 class="section-title">{{ LIFECYCLE_OVERVIEW.title }}</h2>
         <p class="section-lead">{{ LIFECYCLE_OVERVIEW.lead }}</p>
       </header>
@@ -172,8 +212,9 @@ onUnmounted(() => {
           <p>{{ LIFECYCLE_OVERVIEW.goldenRule }}</p>
         </div>
         <div class="banner-prompt">
-          <span class="prompt-label mono">贯穿演示样例</span>
+          <span class="prompt-label mono">贯穿演示样例 · 教学推演</span>
           <p class="prompt-quote">{{ LIFECYCLE_OVERVIEW.scenarioPrompt }}</p>
+          <p class="illustration-note">{{ LIFECYCLE_OVERVIEW.illustrationNote }}</p>
         </div>
       </div>
 
@@ -182,7 +223,7 @@ onUnmounted(() => {
         ref="flowBoardRef"
         class="flow-board reveal-card"
         role="region"
-        aria-label="Agent Harness 七步端到端执行流程图"
+        aria-label="Agent Harness 七步端到端执行流程图与两轮循环演示"
       >
         <div class="flow-board-head">
           <div class="flow-legend">
@@ -198,11 +239,32 @@ onUnmounted(() => {
           </div>
 
           <div class="flow-playback">
+            <div class="round-switcher" role="group" aria-label="切换演示轮次">
+              <button
+                type="button"
+                class="round-pill"
+                :aria-pressed="currentFrame.round === 1"
+                :class="{ 'is-active': currentFrame.round === 1 }"
+                @click="jumpToRound(1)"
+              >
+                Round 1 · 查日志
+              </button>
+              <button
+                type="button"
+                class="round-pill"
+                :aria-pressed="currentFrame.round === 2"
+                :class="{ 'is-active': currentFrame.round === 2 }"
+                @click="jumpToRound(2)"
+              >
+                Round 2 · 终检纠偏
+              </button>
+            </div>
+
             <button
               type="button"
               class="ctrl-btn"
-              :disabled="activeStepIdx === 0"
-              @click="prevStep"
+              :disabled="activeFrameIdx === 0"
+              @click="prevFrame"
             >
               ← 上一步
             </button>
@@ -212,12 +274,32 @@ onUnmounted(() => {
               :aria-pressed="isPlaying"
               @click="toggleAutoPlay"
             >
-              {{ isPlaying ? '暂停演练' : '自动单步演示' }}
+              {{ isPlaying ? '暂停 2 轮演练' : '自动 2 轮演示' }}
             </button>
-            <button type="button" class="ctrl-btn" @click="nextStep">
-              {{ activeStepIdx === LIFECYCLE_STEPS.length - 1 ? '回到起点 ↺' : '下一步 →' }}
+            <button type="button" class="ctrl-btn" @click="nextFrame">
+              {{ activeFrameIdx === totalFrames - 1 ? '重新演练 ↺' : '下一步 →' }}
             </button>
           </div>
+        </div>
+
+        <!-- Live 2-Round Status Strip -->
+        <div class="replay-status-bar" aria-live="polite">
+          <div class="replay-meta">
+            <span class="round-badge mono">ROUND {{ currentFrame.round }} / 2</span>
+            <span class="frame-counter mono">
+              帧 {{ String(activeFrameIdx + 1).padStart(2, '0') }} / {{ totalFrames }}
+            </span>
+            <span class="round-name">{{ currentFrame.roundTitle }}</span>
+          </div>
+          <span
+            class="transition-pill"
+            :class="{
+              'is-loop': currentFrame.highlightLoopBack,
+              'is-bypass': currentFrame.highlightBypass && !currentFrame.highlightLoopBack,
+            }"
+          >
+            {{ currentFrame.transitionTag }}
+          </span>
         </div>
 
         <!-- Upper branch indicator: Model end_turn -> Pre-Completion Gate -->
@@ -227,7 +309,7 @@ onUnmounted(() => {
               d="M 350 42 C 350 10, 770 10, 770 42"
               fill="none"
               :stroke="isEndTurnBypassHighlighted ? '#0f766e' : '#d4d4d8'"
-              :stroke-width="isEndTurnBypassHighlighted ? 2.1 : 1.4"
+              :stroke-width="isEndTurnBypassHighlighted ? 2.2 : 1.4"
               stroke-dasharray="5 5"
             />
             <polygon
@@ -253,7 +335,7 @@ onUnmounted(() => {
               class="flow-node"
               :class="{
                 'is-active': activeStepIdx === idx,
-                'is-visited': idx < activeStepIdx,
+                'is-visited': visitedStepSet.has(idx) && activeStepIdx !== idx,
                 'is-model': step.actor === 'model',
               }"
               @click="selectStep(idx)"
@@ -269,7 +351,7 @@ onUnmounted(() => {
             <span
               v-if="idx < LIFECYCLE_STEPS.length - 1"
               class="flow-connector"
-              :class="{ 'is-passed': idx < activeStepIdx }"
+              :class="{ 'is-passed': visitedStepSet.has(idx) }"
               aria-hidden="true"
             >
               →
@@ -285,7 +367,7 @@ onUnmounted(() => {
               d="M 770 4 C 770 44, 210 44, 210 4"
               fill="none"
               :stroke="isLoopHighlighted ? '#0f766e' : '#a1a1aa'"
-              :stroke-width="isLoopHighlighted ? 2.2 : 1.5"
+              :stroke-width="isLoopHighlighted ? 2.4 : 1.5"
               stroke-dasharray="7 5"
             />
             <polygon
@@ -297,7 +379,7 @@ onUnmounted(() => {
             class="loop-caption loop-caption--bottom mono"
             :class="{ 'is-active': isLoopHighlighted }"
           >
-            主闭环回跳：有新 tool_result 待消化 / 终检未通过打回 / 触发压缩或纠偏 → 回到 Step 02 重新组装上下文进入下一轮
+            主闭环回跳：Round 1 有新 tool_result 待消化 / Round 2 终检未过打回补测 → 回到 Step 02 重装上下文进入下一轮
           </span>
         </div>
 
@@ -307,6 +389,7 @@ onUnmounted(() => {
             <div class="inspector-title-wrap">
               <div class="inspector-badges">
                 <span class="step-tag mono">STEP {{ currentStep.num }} / 07</span>
+                <span class="round-inline-tag mono">ROUND {{ currentFrame.round }}</span>
                 <span
                   class="actor-tag"
                   :class="currentStep.actor === 'model' ? 'actor-tag--model' : 'actor-tag--harness'"
@@ -317,13 +400,16 @@ onUnmounted(() => {
               </div>
               <h3 class="inspector-title">{{ currentStep.title }}</h3>
             </div>
-            <div class="inspector-cites">
-              <CiteLink
-                v-for="sid in currentStep.sourceIds"
-                :key="sid"
-                :source-id="sid"
-                compact
-              />
+            <div class="inspector-cites-wrap">
+              <span class="cites-kicker">理论来源呼应</span>
+              <div class="inspector-cites">
+                <CiteLink
+                  v-for="sid in currentStep.sourceIds"
+                  :key="sid"
+                  :source-id="sid"
+                  compact
+                />
+              </div>
             </div>
           </div>
 
@@ -341,8 +427,34 @@ onUnmounted(() => {
           </div>
 
           <div class="inspector-grid">
-            <!-- Left: Detailed step-by-step mechanics -->
+            <!-- Left: Live messages[] Stack + Detailed step-by-step mechanics -->
             <div class="inspector-main">
+              <!-- Live Context Messages Stack -->
+              <div class="live-stack-panel">
+                <div class="stack-head">
+                  <div>
+                    <span class="stack-title">实时上下文消息栈（Live <code class="mono">messages[]</code> Stack）</span>
+                    <p class="stack-live-note">{{ currentFrame.liveNote }}</p>
+                  </div>
+                  <span class="stack-count mono">{{ currentFrame.messages.length }} items</span>
+                </div>
+
+                <ol ref="stackListRef" class="stack-list">
+                  <li
+                    v-for="msg in currentFrame.messages"
+                    :key="`${currentFrame.id}-${msg.id}`"
+                    class="stack-msg-item"
+                    :class="`stack-msg--${msg.state}`"
+                  >
+                    <div class="stack-msg-top">
+                      <span class="stack-role mono">{{ msg.role }}</span>
+                      <span class="stack-meta mono">{{ msg.meta }}</span>
+                    </div>
+                    <p class="stack-msg-body">{{ msg.title }}</p>
+                  </li>
+                </ol>
+              </div>
+
               <h4 class="detail-heading">这一步内部具体发生了什么</h4>
               <ol class="mechanics-list">
                 <li v-for="(item, i) in currentStep.whatHappens" :key="i">
@@ -350,25 +462,6 @@ onUnmounted(() => {
                   <span>{{ item }}</span>
                 </li>
               </ol>
-
-              <!-- Context / Pipeline visual bar -->
-              <div class="context-meter">
-                <div class="meter-head">
-                  <span class="meter-title">当前环节载荷 / 处理重心分布示意（概念模型）</span>
-                  <span class="meter-sub mono">NO CODE · STATE VIEW</span>
-                </div>
-                <div class="slots-track">
-                  <div
-                    v-for="slot in currentStep.contextSlots"
-                    :key="slot.name"
-                    class="slot-bar"
-                    :class="`slot-bar--${slot.state}`"
-                    :style="{ flexGrow: slot.weight }"
-                  >
-                    <span class="slot-name">{{ slot.name }}</span>
-                  </div>
-                </div>
-              </div>
             </div>
 
             <!-- Right: Dual Scenario Simulation + Failure Warning -->
@@ -403,23 +496,41 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
+
+        <!-- Minimal Language-Agnostic Wire Protocol JSON Slice -->
+        <div class="protocol-panel">
+          <div class="protocol-code-col">
+            <div class="protocol-head">
+              <span class="protocol-title">{{ MESSAGES_PROTOCOL_SNIPPET.title }}</span>
+              <span class="protocol-badge mono">{{ MESSAGES_PROTOCOL_SNIPPET.badge }}</span>
+            </div>
+            <pre class="protocol-pre"><code class="mono">{{ MESSAGES_PROTOCOL_SNIPPET.code }}</code></pre>
+          </div>
+          <div class="protocol-note-col">
+            <span class="protocol-note-kicker mono">HOW IT WORKS IN CODE · 看懂 3 个关键原语</span>
+            <ul class="protocol-points">
+              <li>
+                <strong>唯一 ID 配对</strong>：模型发出的 <code class="mono">id: "call_01"</code> 与回填的 <code class="mono">tool_use_id</code> 必须严格一致，模型才能对应“哪次调用拿到了什么结果”。
+              </li>
+              <li>
+                <strong>大输出卸载指针</strong>：把 2,400 行原文写进临时文件 <code class="mono">offloaded_to</code>，只把 40 行核心堆栈塞回 <code class="mono">content</code>，既保上下文清爽又可随时按需回读。
+              </li>
+              <li>
+                <strong>终检打回的本质</strong>：拦截 <code class="mono">end_turn</code> 并不需要黑魔法——只是在校验失败时往 <code class="mono">messages[]</code> 末尾追加一条明确反馈并继续下一轮循环。
+              </li>
+            </ul>
+            <p class="protocol-compat-note">{{ MESSAGES_PROTOCOL_SNIPPET.protocolNote }}</p>
+          </div>
+        </div>
       </div>
 
-      <!-- Full 7-Step Linear Reading Reference -->
+      <!-- Compact 7-Step Quick Reference Table (Redundant prose cards removed) -->
       <div class="linear-section reveal-card">
         <div class="linear-head">
           <div>
-            <h3 class="linear-title">全链路七步顺序速览（点击任意步骤定位上方交互面板）</h3>
-            <p class="linear-sub">适合连续通读整条数据流：从用户输入进入 Harness，到多轮循环收敛并最终输出。</p>
+            <h3 class="linear-title">全链路七步速查表（点击任意行定位上方交互面板）</h3>
+            <p class="linear-sub">快速对照每一步的输入状态、核心职责与流转去向。</p>
           </div>
-          <button
-            type="button"
-            class="expand-btn"
-            :aria-expanded="showFullLinear"
-            @click="showFullLinear = !showFullLinear"
-          >
-            {{ showFullLinear ? '收起完整逐条文字' : '展开全部 7 步完整分步说明' }}
-          </button>
         </div>
 
         <div class="study-table-wrap">
@@ -457,35 +568,6 @@ onUnmounted(() => {
             </tbody>
           </table>
         </div>
-
-        <div v-if="showFullLinear" class="full-linear-cards">
-          <article
-            v-for="step in LIFECYCLE_STEPS"
-            :key="`full-${step.id}`"
-            class="linear-prose-card"
-          >
-            <div class="linear-prose-top">
-              <span class="step-tag mono">STEP {{ step.num }}</span>
-              <span
-                class="actor-tag"
-                :class="step.actor === 'model' ? 'actor-tag--model' : 'actor-tag--harness'"
-              >
-                {{ step.actorLabel }}
-              </span>
-              <h4 class="linear-prose-title">{{ step.title }}</h4>
-            </div>
-            <ol class="mechanics-list mechanics-list--compact">
-              <li v-for="(item, i) in step.whatHappens" :key="i">
-                <span class="mech-num mono">{{ step.num }}.{{ i + 1 }}</span>
-                <span>{{ item }}</span>
-              </li>
-            </ol>
-            <div class="linear-prose-foot">
-              <p><strong>正常闭环示例：</strong>{{ step.scenarioHappy }}</p>
-              <p><strong>异常/纠偏分支：</strong>{{ step.scenarioGuardrail }}</p>
-            </div>
-          </article>
-        </div>
       </div>
     </div>
   </section>
@@ -496,9 +578,21 @@ onUnmounted(() => {
   background-color: var(--surface-subtle);
 }
 
+.header-eyebrow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.header-eyebrow-row .section-eyebrow {
+  margin-bottom: 0;
+}
+
 .golden-banner {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 18px;
   margin-bottom: 24px;
 }
@@ -544,14 +638,23 @@ onUnmounted(() => {
   color: var(--ink-primary);
 }
 
+.illustration-note {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
 /* Main interactive flow board */
 .flow-board {
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 28px 30px 32px;
+  padding: 28px 30px 30px;
   box-shadow: var(--shadow-elevated);
-  margin-bottom: 40px;
+  margin-bottom: 36px;
 }
 
 .flow-board-head {
@@ -559,17 +662,17 @@ onUnmounted(() => {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding-bottom: 18px;
+  gap: 14px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .flow-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .legend-chip {
@@ -605,12 +708,43 @@ onUnmounted(() => {
 .flow-playback {
   display: inline-flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+.round-switcher {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  gap: 3px;
+}
+
+.round-pill {
+  border: none;
+  background: transparent;
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.round-pill:hover {
+  color: var(--ink-primary);
+}
+
+.round-pill.is-active {
+  background-color: var(--surface-card);
+  color: var(--accent-primary);
+  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.08);
 }
 
 .ctrl-btn {
   min-height: var(--tap-min);
-  padding: 8px 15px;
+  padding: 8px 14px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background-color: var(--surface-canvas);
@@ -634,9 +768,74 @@ onUnmounted(() => {
   color: #ffffff;
 }
 
-.ctrl-btn--play:hover {
+.ctrl-btn--play:hover:not(:disabled) {
   background-color: var(--accent-primary-hover);
   border-color: var(--accent-primary-hover);
+  color: #ffffff;
+}
+
+/* 2-Round Live Status Bar */
+.replay-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+}
+
+.replay-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.round-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: var(--ink-primary);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.frame-counter {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.round-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.transition-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
+}
+
+.transition-pill.is-loop {
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+}
+
+.transition-pill.is-bypass {
+  color: var(--risk-ink);
+  background-color: var(--risk-bg);
+  border-color: var(--risk-border);
 }
 
 /* Loop SVG paths */
@@ -653,12 +852,12 @@ onUnmounted(() => {
 
 .loop-svg-wrap--bottom {
   margin-top: 6px;
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
 .loop-svg {
   width: 100%;
-  height: 40px;
+  height: 38px;
   display: block;
 }
 
@@ -798,7 +997,7 @@ onUnmounted(() => {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background-color: var(--surface-canvas);
-  padding: 26px 28px;
+  padding: 24px 26px;
 }
 
 .inspector-header {
@@ -807,7 +1006,7 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: flex-start;
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .inspector-badges {
@@ -815,7 +1014,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .step-tag {
@@ -824,6 +1023,16 @@ onUnmounted(() => {
   color: var(--ink-primary);
   background-color: var(--surface-subtle);
   border: 1px solid var(--border-strong);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.round-inline-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
   padding: 3px 9px;
   border-radius: var(--radius-pill);
 }
@@ -851,8 +1060,20 @@ onUnmounted(() => {
 }
 
 .inspector-title {
-  font-size: clamp(1.18rem, 2vw, 1.38rem);
+  font-size: clamp(1.16rem, 2vw, 1.36rem);
   font-weight: 700;
+}
+
+.inspector-cites-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.cites-kicker {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
 }
 
 .inspector-cites {
@@ -866,11 +1087,11 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
   gap: 12px;
   align-items: center;
-  padding: 16px 18px;
+  padding: 14px 18px;
   border-radius: var(--radius-md);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 
 .io-label {
@@ -882,7 +1103,7 @@ onUnmounted(() => {
 }
 
 .io-cell p {
-  font-size: 0.89rem;
+  font-size: 0.88rem;
   line-height: 1.62;
   color: var(--ink-primary);
 }
@@ -901,31 +1122,166 @@ onUnmounted(() => {
   align-items: start;
 }
 
-.detail-heading {
-  font-family: var(--font-display);
-  font-size: 0.96rem;
+/* Live messages[] Stack */
+.live-stack-panel {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+
+.stack-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.stack-title {
+  display: block;
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--ink-primary);
-  margin-bottom: 14px;
+  margin-bottom: 3px;
+}
+
+.stack-live-note {
+  font-size: 0.82rem;
+  line-height: 1.58;
+  color: var(--ink-secondary);
+}
+
+.stack-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stack-msg-item {
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  border-left-width: 3px;
+  background-color: var(--surface-canvas);
+  will-change: transform, opacity;
+}
+
+.stack-msg--cached {
+  background-color: var(--surface-subtle);
+  border-left-color: var(--ink-secondary);
+}
+
+.stack-msg--existing {
+  background-color: var(--surface-card);
+  border-left-color: var(--border-strong);
+}
+
+.stack-msg--pending {
+  background-color: var(--surface-canvas);
+  border-style: dashed;
+  border-left-style: solid;
+  border-left-color: var(--ink-muted);
+}
+
+.stack-msg--new {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+  border-left-color: var(--accent-primary);
+}
+
+.stack-msg--offloaded {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+  border-left-color: var(--accent-primary);
+}
+
+.stack-msg--gate-reject {
+  background-color: var(--risk-bg);
+  border-color: var(--risk-border);
+  border-left-color: var(--risk-ink);
+}
+
+.stack-msg--final {
+  background-color: var(--synthesis-bg);
+  border-color: var(--accent-primary);
+  border-left-color: var(--accent-primary);
+}
+
+.stack-msg-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.stack-role {
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ink-primary);
+}
+
+.stack-msg--new .stack-role,
+.stack-msg--offloaded .stack-role,
+.stack-msg--final .stack-role {
+  color: var(--accent-primary);
+}
+
+.stack-msg--gate-reject .stack-role {
+  color: var(--risk-ink);
+}
+
+.stack-meta {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.stack-msg--gate-reject .stack-meta {
+  color: var(--risk-ink);
+  font-weight: 600;
+}
+
+.stack-msg-body {
+  font-size: 0.84rem;
+  line-height: 1.56;
+  color: var(--ink-primary);
+}
+
+.detail-heading {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 12px;
 }
 
 .mechanics-list {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  margin-bottom: 22px;
-}
-
-.mechanics-list--compact {
-  margin-bottom: 16px;
+  gap: 10px;
 }
 
 .mechanics-list li {
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  font-size: 0.9rem;
-  line-height: 1.74;
+  font-size: 0.89rem;
+  line-height: 1.72;
   color: var(--ink-secondary);
 }
 
@@ -939,75 +1295,6 @@ onUnmounted(() => {
   border-radius: 5px;
   margin-top: 4px;
   flex-shrink: 0;
-}
-
-/* Context meter */
-.context-meter {
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 16px 18px;
-}
-
-.meter-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.meter-title {
-  font-size: 0.83rem;
-  font-weight: 600;
-  color: var(--ink-primary);
-}
-
-.meter-sub {
-  font-size: 0.7rem;
-  color: var(--ink-muted);
-}
-
-.slots-track {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.slot-bar {
-  min-width: 96px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  font-size: 0.77rem;
-  font-weight: 600;
-  text-align: center;
-  line-height: 1.3;
-  will-change: transform, opacity;
-}
-
-.slot-bar--highlight {
-  background-color: var(--accent-primary-soft);
-  color: var(--accent-primary);
-  border: 1px solid var(--accent-primary-border);
-}
-
-.slot-bar--active {
-  background-color: var(--surface-subtle);
-  color: var(--ink-primary);
-  border: 1px solid var(--border-strong);
-}
-
-.slot-bar--pending {
-  background-color: var(--surface-canvas);
-  color: var(--ink-muted);
-  border: 1px dashed var(--border-strong);
-}
-
-.slot-bar--model {
-  background-color: var(--accent-primary);
-  color: #ffffff;
-  border: 1px solid var(--accent-primary);
 }
 
 /* Scenario & risk side cards */
@@ -1090,6 +1377,103 @@ onUnmounted(() => {
   color: #881337;
 }
 
+/* Wire Protocol JSON Slice */
+.protocol-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.85fr);
+  gap: 20px;
+  margin-top: 20px;
+  padding: 20px 22px;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.protocol-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.protocol-title {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.protocol-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.protocol-pre {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background-color: #18181b;
+  color: #e4e4e7;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.protocol-note-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.protocol-note-kicker {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+  letter-spacing: 0.04em;
+}
+
+.protocol-points {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.protocol-points li {
+  font-size: 0.84rem;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+}
+
+.protocol-points strong {
+  color: var(--ink-primary);
+}
+
+.protocol-points code {
+  font-size: 0.78rem;
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.protocol-compat-note {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  line-height: 1.62;
+  color: var(--ink-muted);
+}
+
 /* Linear reference section */
 .linear-head {
   display: flex;
@@ -1097,34 +1481,19 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: flex-end;
   gap: 14px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .linear-title {
   font-family: var(--font-display);
-  font-size: 1.2rem;
+  font-size: 1.14rem;
   font-weight: 700;
   margin-bottom: 4px;
 }
 
 .linear-sub {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   color: var(--ink-muted);
-}
-
-.expand-btn {
-  min-height: var(--tap-min);
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background-color: var(--surface-card);
-  color: var(--ink-primary);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.expand-btn:hover {
-  background-color: var(--surface-subtle);
 }
 
 .linear-row {
@@ -1160,54 +1529,15 @@ onUnmounted(() => {
   border: 1px solid var(--accent-primary-border);
 }
 
-.full-linear-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 20px;
-}
-
-.linear-prose-card {
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 22px 24px;
-  box-shadow: var(--shadow-card);
-}
-
-.linear-prose-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.linear-prose-title {
-  font-family: var(--font-display);
-  font-size: 1.02rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-}
-
-.linear-prose-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 0.87rem;
-  line-height: 1.68;
-}
-
-.linear-prose-foot p {
-  color: var(--ink-secondary);
-}
-
 @media (max-width: 980px) {
   .golden-banner,
-  .inspector-grid {
+  .inspector-grid,
+  .protocol-panel {
     grid-template-columns: 1fr;
+  }
+
+  .inspector-cites-wrap {
+    align-items: flex-start;
   }
 
   .flow-nodes-rail {
@@ -1241,8 +1571,18 @@ onUnmounted(() => {
     grid-template-columns: 1fr;
   }
 
+  .round-switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .round-pill {
+    min-height: var(--tap-min);
+  }
+
   .flow-board,
-  .step-inspector {
+  .step-inspector,
+  .protocol-panel {
     padding: 18px 16px;
   }
 
@@ -1252,10 +1592,6 @@ onUnmounted(() => {
 
   .io-arrow {
     transform: rotate(90deg);
-  }
-
-  .expand-btn {
-    width: 100%;
   }
 }
 </style>

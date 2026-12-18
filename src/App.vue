@@ -7,7 +7,8 @@ import HeroSection from './components/HeroSection.vue'
 import PartOneConcepts from './components/PartOneConcepts.vue'
 import ExecutionLifecycle from './components/ExecutionLifecycle.vue'
 import PartTwoRoadmap from './components/PartTwoRoadmap.vue'
-import PartThreePending from './components/PartThreePending.vue'
+import PartThreePiAgent from './components/PartThreePiAgent.vue'
+import PartFourHandsOn from './components/PartFourHandsOn.vue'
 import SourcesFooter from './components/SourcesFooter.vue'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -36,7 +37,7 @@ onMounted(() => {
     }
 
     // Track active navigation chapter
-    const sectionIds = ['part-1', 'execution-flow', 'part-2', 'part-3', 'sources']
+    const sectionIds = ['part-1', 'execution-flow', 'part-2', 'part-3', 'part-4', 'sources']
     sectionIds.forEach((id) => {
       const el = document.getElementById(id)
       if (!el) return
@@ -115,7 +116,8 @@ onUnmounted(() => {
       <PartOneConcepts />
       <ExecutionLifecycle />
       <PartTwoRoadmap />
-      <PartThreePending />
+      <PartThreePiAgent />
+      <PartFourHandsOn />
     </main>
     <SourcesFooter />
   </div>

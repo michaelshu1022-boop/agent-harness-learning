@@ -14,7 +14,8 @@ const navItems = [
   { id: 'part-1', num: '01', label: '核心认知' },
   { id: 'execution-flow', num: 'FLOW', label: '执行链路' },
   { id: 'part-2', num: '02', label: '从零到一' },
-  { id: 'part-3', num: '03', label: '待定' },
+  { id: 'part-3', num: '03', label: 'Pi Agent' },
+  { id: 'part-4', num: '04', label: '动手实战' },
   { id: 'sources', num: 'REF', label: '资料来源' },
 ]
 
@@ -41,7 +42,7 @@ const closeMobileMenu = () => {
           :key="item.id"
           :href="`#${item.id}`"
           class="nav-link"
-          :class="{ 'is-active': activeSection === item.id, 'is-pending': item.id === 'part-3' }"
+          :class="{ 'is-active': activeSection === item.id }"
         >
           <span class="nav-num mono">{{ item.num }}</span>
           <span>{{ item.label }}</span>
@@ -133,6 +134,8 @@ const closeMobileMenu = () => {
   font-weight: 700;
   font-size: 0.96rem;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .brand-mark {
@@ -152,7 +155,7 @@ const closeMobileMenu = () => {
 .nav-links--desktop {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: clamp(14px, 1.8vw, 22px);
 }
 
 .nav-link {
@@ -163,9 +166,11 @@ const closeMobileMenu = () => {
   min-height: var(--tap-min);
   padding: 0 2px;
   color: var(--ink-secondary);
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 500;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nav-link::after {
@@ -256,7 +261,7 @@ const closeMobileMenu = () => {
   font-weight: 600;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 980px) {
   .nav-inner {
     gap: 10px;
   }
@@ -264,7 +269,6 @@ const closeMobileMenu = () => {
   .brand {
     font-size: 0.88rem;
     gap: 8px;
-    white-space: nowrap;
   }
 
   .nav-links--desktop {

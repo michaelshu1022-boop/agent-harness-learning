@@ -32,14 +32,14 @@ const selectLayer = async (id) => {
           <p class="hero-kicker mono hero-anim">AGENT HARNESS · 技术学习专著</p>
           <h1 class="hero-title hero-anim">
             Agent Harness
-            <span class="title-inline-chip mono" aria-hidden="true">Model + Loop</span>
+            <span class="title-inline-chip mono" aria-hidden="true">Model + Harness</span>
             学习指南
           </h1>
           <p class="hero-lead hero-anim">
-            大语言模型本身只负责推理与生成文本，真正让它安全、稳定、可持续地完成复杂任务的，是包裹在模型之外的工程系统——<strong>Agent Harness</strong>。
+            同一个大模型，在聊天框里只能“给你提建议”，装上 <strong>Agent Harness</strong> 后就能自己读代码、跑命令、看报错、反复改到测试通过——Harness 就是包裹在模型之外、让它安全干活的运行时与控制外骨骼。
           </p>
           <p class="hero-scope hero-anim">
-            本页面面向系统学习与架构理解：先基于公开一手资料拆解概念与缘起，并显式区分<strong>原始资料观点</strong>与<strong>综合归纳</strong>；随后以交互流程图剖析<strong>一条提示词从输入到最终输出的完整 7 步执行链路</strong>；再给出不含实现代码的从零到一设计与验收路线；第三部分保持预留待定。
+            本指南串联“从懂原理到亲手做出”的完整闭环：先建立概念直觉并附一手来源核验，再以动态消息栈拆解<strong>7 步执行闭环</strong>，梳理区分 <strong>MVP 与生产进阶</strong> 的设计路线，解剖极简派标杆 <strong>Pi Agent</strong>，最后通过场景裁剪、约 <strong>220 行零框架 TypeScript 最小内核</strong>、红队攻防对照与 <code>HARNESS_SPEC.md</code> 导出一站式开工。
           </p>
 
           <!-- Stitch CTA Restraint: Single Primary CTA -->
@@ -51,7 +51,8 @@ const selectLayer = async (id) => {
             <a href="#part-1" class="toc-link"><span class="mono">01</span> 核心认知与来源对照</a>
             <a href="#execution-flow" class="toc-link"><span class="mono">FLOW</span> 7 步端到端执行链路</a>
             <a href="#part-2" class="toc-link"><span class="mono">02</span> 从零到一设计与验收</a>
-            <a href="#part-3" class="toc-link toc-link--muted"><span class="mono">03</span> 待定</a>
+            <a href="#part-3" class="toc-link"><span class="mono">03</span> 彻底吃透 Pi Agent</a>
+            <a href="#part-4" class="toc-link toc-link--capstone"><span class="mono">04</span> 动手打造最小 Harness</a>
           </div>
         </div>
 
@@ -69,7 +70,10 @@ const selectLayer = async (id) => {
 
           <div class="layer-explorer">
             <div class="explorer-header">
-              <span class="mono explorer-title">交互心智模型 · 点击检视各层边界</span>
+              <div class="explorer-title-group">
+                <span class="mono explorer-title">交互心智模型 · 点击检视各层边界</span>
+                <span class="explorer-meta-pill">教学综合模型 · 跨资料提炼</span>
+              </div>
               <span class="explorer-loop mono">Reason → Act → Observe → Guard</span>
             </div>
 
@@ -172,6 +176,16 @@ const selectLayer = async (id) => {
   margin-bottom: 28px;
 }
 
+.hero-scope code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  color: var(--ink-primary);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
 .hero-actions {
   margin-bottom: 28px;
 }
@@ -225,6 +239,16 @@ const selectLayer = async (id) => {
 
 .toc-link:hover {
   color: var(--ink-primary);
+}
+
+.toc-link--capstone {
+  grid-column: 1 / -1;
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.toc-link--capstone:hover {
+  color: var(--accent-primary);
 }
 
 .toc-link--muted,
@@ -316,10 +340,27 @@ const selectLayer = async (id) => {
   margin-bottom: 12px;
 }
 
+.explorer-title-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .explorer-title {
   font-size: 0.76rem;
   font-weight: 600;
   color: var(--ink-secondary);
+}
+
+.explorer-meta-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--synthesis-ink);
+  background-color: var(--synthesis-badge-bg);
+  border: 1px solid var(--synthesis-border);
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
 }
 
 .explorer-loop {

@@ -14,7 +14,12 @@ import { SOURCE_LIST } from '../data/sources'
       </header>
 
       <ol class="sources-grid stagger-group">
-        <li v-for="item in SOURCE_LIST" :key="item.id" class="source-item stagger-item">
+        <li
+          v-for="item in SOURCE_LIST"
+          :key="item.id"
+          :id="`source-${item.id}`"
+          class="source-item stagger-item"
+        >
           <div class="source-head">
             <span class="source-num mono">[{{ String(item.num).padStart(2, '0') }}]</span>
             <span class="source-org">{{ item.org }}</span>
@@ -35,7 +40,7 @@ import { SOURCE_LIST } from '../data/sources'
       </ol>
 
       <div class="footer-colophon">
-        <p>Agent Harness 学习指南 · 纯学习方法论页面（不含实现代码） · 使用 Vue 3、GSAP 与 Stitch 设计规范构建</p>
+        <p>Agent Harness 学习指南 · 覆盖概念原理、7 步执行链路、设计路线、Pi Agent 解剖，以及约 220 行零框架 TypeScript 最小参考内核与施工规格导出 · 使用 Vue 3、GSAP 与 Stitch 设计规范构建</p>
       </div>
     </div>
   </footer>

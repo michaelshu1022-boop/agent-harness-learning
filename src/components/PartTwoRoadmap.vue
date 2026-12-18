@@ -2,11 +2,12 @@
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import gsap from 'gsap'
 import CiteLink from './CiteLink.vue'
-import { PART2_META, BUILD_STAGES } from '../data/part2Data'
+import { PART2_META, PART2_TIERS, BUILD_STAGES } from '../data/part2Data'
 
 const STORAGE_KEY = 'agent-harness-acceptance-checks-v1'
 
 const viewMode = ref('step') // 'step' | 'all'
+const tierFilter = ref('all') // 'all' | 'mvp' | 'prod'
 const activeStageIndex = ref(0)
 const stageDetailRef = ref(null)
 const checkedMap = ref({})
@@ -32,56 +33,108 @@ watch(
   { deep: true }
 )
 
-const activeStage = computed(() => BUILD_STAGES[activeStageIndex.value])
+const stagesWithIndex = computed(() =>
+  BUILD_STAGES.map((stage, idx) => ({ ...stage, globalIdx: idx }))
+)
+
+const mvpStages = computed(() => stagesWithIndex.value.filter((s) => s.tier === 'mvp'))
+const prodStages = computed(() => stagesWithIndex.value.filter((s) => s.tier === 'prod'))
+
+const filteredStages = computed(() => {
+  if (tierFilter.value === 'all') return stagesWithIndex.value
+  return stagesWithIndex.value.filter((s) => s.tier === tierFilter.value)
+})
+
+const activeStage = computed(() => stagesWithIndex.value[activeStageIndex.value] || stagesWithIndex.value[0])
 
 const visibleStages = computed(() =>
-  viewMode.value === 'all' ? BUILD_STAGES : [activeStage.value]
+  viewMode.value === 'all' ? filteredStages.value : [activeStage.value]
 )
 
-const totalChecks = computed(() =>
-  BUILD_STAGES.reduce((acc, stage) => acc + stage.acceptance.length, 0)
-)
-
-const completedChecks = computed(() =>
-  Object.values(checkedMap.value).filter(Boolean).length
+const activeFilteredPos = computed(() =>
+  filteredStages.value.findIndex((s) => s.globalIdx === activeStageIndex.value)
 )
 
 const stageCheckedCount = (stage) =>
   stage.acceptance.filter((_, idx) => checkedMap.value[`${stage.id}-${idx}`]).length
+
+const countTierChecks = (stages) => ({
+  total: stages.reduce((acc, s) => acc + s.acceptance.length, 0),
+  done: stages.reduce((acc, s) => acc + stageCheckedCount(s), 0),
+})
+
+const totalChecks = computed(() => countTierChecks(BUILD_STAGES).total)
+const completedChecks = computed(() => countTierChecks(BUILD_STAGES).done)
+const mvpStats = computed(() => countTierChecks(mvpStages.value))
+const prodStats = computed(() => countTierChecks(prodStages.value))
 
 const toggleCheck = (stageId, idx) => {
   const key = `${stageId}-${idx}`
   checkedMap.value[key] = !checkedMap.value[key]
 }
 
-const selectStage = async (idx) => {
-  if (idx === activeStageIndex.value && viewMode.value === 'step') return
-  activeStageIndex.value = idx
-  if (viewMode.value !== 'step') {
-    viewMode.value = 'step'
-  }
+const animateStagePanel = async () => {
   await nextTick()
   if (stageDetailRef.value && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     gsap.fromTo(
       stageDetailRef.value,
-      { opacity: 0, y: 16 },
-      { opacity: 1, y: 0, duration: 0.42, ease: 'power4.out' }
+      { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.4, ease: 'power4.out', clearProps: 'transform,opacity' }
     )
+  }
+}
+
+const selectStage = async (globalIdx) => {
+  const target = stagesWithIndex.value[globalIdx]
+  if (!target) return
+  if (tierFilter.value !== 'all' && target.tier !== tierFilter.value) {
+    tierFilter.value = 'all'
+  }
+  const changed = globalIdx !== activeStageIndex.value || viewMode.value !== 'step'
+  activeStageIndex.value = globalIdx
+  if (viewMode.value !== 'step') {
+    viewMode.value = 'step'
+  }
+  if (changed) {
+    await animateStagePanel()
   }
 }
 
 const switchMode = async (mode) => {
   if (mode === viewMode.value) return
   viewMode.value = mode
-  await nextTick()
-  if (stageDetailRef.value && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    gsap.fromTo(
-      stageDetailRef.value,
-      { opacity: 0, y: 14 },
-      { opacity: 1, y: 0, duration: 0.38, ease: 'power4.out' }
-    )
+  await animateStagePanel()
+}
+
+const switchTier = async (tier) => {
+  if (tier === tierFilter.value) return
+  tierFilter.value = tier
+  if (tier !== 'all' && activeStage.value.tier !== tier) {
+    const firstInTier = stagesWithIndex.value.find((s) => s.tier === tier)
+    if (firstInTier) {
+      activeStageIndex.value = firstInTier.globalIdx
+    }
+  }
+  await animateStagePanel()
+}
+
+const goRelativeStage = (delta) => {
+  const pos = activeFilteredPos.value
+  const nextItem = filteredStages.value[pos + delta]
+  if (nextItem) {
+    selectStage(nextItem.globalIdx)
   }
 }
+
+const nextStageLabel = computed(() => {
+  const pos = activeFilteredPos.value
+  const nextItem = filteredStages.value[pos + 1]
+  if (!nextItem) return '下一阶段 →'
+  if (activeStage.value.tier === 'mvp' && nextItem.tier === 'prod') {
+    return `进入生产进阶 · Stage ${nextItem.index} →`
+  }
+  return `下一阶段 · Stage ${nextItem.index} →`
+})
 </script>
 
 <template>
@@ -91,67 +144,173 @@ const switchMode = async (mode) => {
         <span class="section-eyebrow">PART 02 · 从零到一设计路线</span>
         <h2 class="section-title">如何从零到一实现自己的 Agent Harness</h2>
         <p class="section-lead">{{ PART2_META.principle }}</p>
+        <div class="principle-cites" aria-label="渐进路线方法论出处">
+          <span class="principle-cites-label">方法论出处：</span>
+          <CiteLink
+            v-for="sid in PART2_META.principleSourceIds"
+            :key="sid"
+            :source-id="sid"
+          />
+        </div>
       </header>
 
-      <!-- Scope notice + view mode & checklist progress -->
+      <!-- Scope notice + Dual progress + Track/Mode controls -->
       <div class="roadmap-bar">
         <div class="scope-notice">
-          <span class="notice-tag mono">DESIGN ONLY · 无实现代码</span>
-          <p class="notice-text">{{ PART2_META.noCodeNotice }}</p>
+          <div class="scope-badges">
+            <span class="epistemic-badge epistemic-badge--synthesis">{{ PART2_META.scopeBadge }}</span>
+            <span class="notice-tag mono">FRAMEWORK-AGNOSTIC · 含最小伪代码骨架</span>
+          </div>
+          <p class="notice-text">{{ PART2_META.frameworkNotice }}</p>
+          <p class="track-guide-note">{{ PART2_META.trackGuide }}</p>
         </div>
 
         <div class="roadmap-controls">
-          <div class="check-summary" aria-label="验收项学习进度">
-            <span class="mono check-count">{{ completedChecks }} / {{ totalChecks }}</span>
-            <span class="check-label">项验收标准已勾核</span>
+          <div class="progress-pair" aria-label="验收项学习进度">
+            <div class="check-summary check-summary--mvp">
+              <span class="check-tier-tag mono">MVP 00–02</span>
+              <span class="mono check-count">{{ mvpStats.done }} / {{ mvpStats.total }}</span>
+            </div>
+            <div class="check-summary">
+              <span class="check-tier-tag mono">全量 00–05</span>
+              <span class="mono check-count">{{ completedChecks }} / {{ totalChecks }}</span>
+            </div>
           </div>
 
-          <div class="mode-switch" role="group" aria-label="阅读模式切换">
-            <button
-              type="button"
-              class="mode-btn"
-              :aria-pressed="viewMode === 'step'"
-              :class="{ 'is-active': viewMode === 'step' }"
-              @click="switchMode('step')"
-            >
-              分步精读
-            </button>
-            <button
-              type="button"
-              class="mode-btn"
-              :aria-pressed="viewMode === 'all'"
-              :class="{ 'is-active': viewMode === 'all' }"
-              @click="switchMode('all')"
-            >
-              全景展开（6 阶段）
-            </button>
+          <div class="controls-row">
+            <div class="mode-switch tier-switch" role="group" aria-label="路线分层筛选">
+              <button
+                type="button"
+                class="mode-btn"
+                :aria-pressed="tierFilter === 'all'"
+                :class="{ 'is-active': tierFilter === 'all' }"
+                @click="switchTier('all')"
+              >
+                全部 6 阶段
+              </button>
+              <button
+                type="button"
+                class="mode-btn mode-btn--mvp"
+                :aria-pressed="tierFilter === 'mvp'"
+                :class="{ 'is-active': tierFilter === 'mvp' }"
+                @click="switchTier('mvp')"
+              >
+                周末 MVP（00–02）
+              </button>
+              <button
+                type="button"
+                class="mode-btn"
+                :aria-pressed="tierFilter === 'prod'"
+                :class="{ 'is-active': tierFilter === 'prod' }"
+                @click="switchTier('prod')"
+              >
+                生产进阶（03–05）
+              </button>
+            </div>
+
+            <div class="mode-switch" role="group" aria-label="阅读模式切换">
+              <button
+                type="button"
+                class="mode-btn"
+                :aria-pressed="viewMode === 'step'"
+                :class="{ 'is-active': viewMode === 'step' }"
+                @click="switchMode('step')"
+              >
+                分步精读
+              </button>
+              <button
+                type="button"
+                class="mode-btn"
+                :aria-pressed="viewMode === 'all'"
+                :class="{ 'is-active': viewMode === 'all' }"
+                @click="switchMode('all')"
+              >
+                全景展开（{{ filteredStages.length }}）
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Horizontal Stage Stepper -->
-      <div class="stepper-rail" role="tablist" aria-label="从零到一六个建设阶段">
-        <button
-          v-for="(stage, idx) in BUILD_STAGES"
-          :key="stage.id"
-          type="button"
-          role="tab"
-          :aria-selected="viewMode === 'step' && activeStageIndex === idx"
-          class="step-pill"
-          :class="{
-            'is-active': viewMode === 'step' && activeStageIndex === idx,
-            'is-complete': stageCheckedCount(stage) === stage.acceptance.length,
-          }"
-          @click="selectStage(idx)"
+      <!-- Two-Track Grouped Stage Stepper -->
+      <div class="stepper-tracks" role="tablist" aria-label="从零到一六个建设阶段（分周末 MVP 与生产进阶两层）">
+        <!-- Track A: Weekend MVP (Stage 00–02) -->
+        <div
+          class="track-group track-group--mvp"
+          :class="{ 'is-muted': tierFilter === 'prod' }"
         >
-          <span class="step-pill-top">
-            <span class="step-index mono">STAGE {{ stage.index }}</span>
-            <span class="step-progress mono">
-              {{ stageCheckedCount(stage) }}/{{ stage.acceptance.length }}
-            </span>
-          </span>
-          <span class="step-pill-title">{{ stage.phaseTag }}</span>
-        </button>
+          <div class="track-group-head">
+            <div>
+              <span class="track-code mono">{{ PART2_TIERS.mvp.code }}</span>
+              <strong class="track-title">{{ PART2_TIERS.mvp.label }}</strong>
+              <p class="track-tagline">{{ PART2_TIERS.mvp.tagline }}</p>
+            </div>
+            <span class="track-progress mono">{{ mvpStats.done }}/{{ mvpStats.total }}</span>
+          </div>
+
+          <div class="track-pills">
+            <button
+              v-for="stage in mvpStages"
+              :key="stage.id"
+              type="button"
+              role="tab"
+              :aria-selected="viewMode === 'step' && activeStageIndex === stage.globalIdx"
+              class="step-pill step-pill--mvp"
+              :class="{
+                'is-active': viewMode === 'step' && activeStageIndex === stage.globalIdx,
+                'is-complete': stageCheckedCount(stage) === stage.acceptance.length,
+              }"
+              @click="selectStage(stage.globalIdx)"
+            >
+              <span class="step-pill-top">
+                <span class="step-index mono">STAGE {{ stage.index }}</span>
+                <span class="step-progress mono">
+                  {{ stageCheckedCount(stage) }}/{{ stage.acceptance.length }}
+                </span>
+              </span>
+              <span class="step-pill-title">{{ stage.phaseTag }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Track B: Production Evolution (Stage 03–05) -->
+        <div
+          class="track-group track-group--prod"
+          :class="{ 'is-muted': tierFilter === 'mvp' }"
+        >
+          <div class="track-group-head">
+            <div>
+              <span class="track-code mono">{{ PART2_TIERS.prod.code }}</span>
+              <strong class="track-title">{{ PART2_TIERS.prod.label }}</strong>
+              <p class="track-tagline">{{ PART2_TIERS.prod.tagline }}</p>
+            </div>
+            <span class="track-progress mono">{{ prodStats.done }}/{{ prodStats.total }}</span>
+          </div>
+
+          <div class="track-pills">
+            <button
+              v-for="stage in prodStages"
+              :key="stage.id"
+              type="button"
+              role="tab"
+              :aria-selected="viewMode === 'step' && activeStageIndex === stage.globalIdx"
+              class="step-pill"
+              :class="{
+                'is-active': viewMode === 'step' && activeStageIndex === stage.globalIdx,
+                'is-complete': stageCheckedCount(stage) === stage.acceptance.length,
+              }"
+              @click="selectStage(stage.globalIdx)"
+            >
+              <span class="step-pill-top">
+                <span class="step-index mono">STAGE {{ stage.index }}</span>
+                <span class="step-progress mono">
+                  {{ stageCheckedCount(stage) }}/{{ stage.acceptance.length }}
+                </span>
+              </span>
+              <span class="step-pill-title">{{ stage.phaseTag }}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Stage Detail Cards -->
@@ -163,7 +322,15 @@ const switchMode = async (mode) => {
         >
           <div class="stage-card-head">
             <div class="stage-title-group">
-              <span class="stage-code mono">STAGE {{ stage.index }} · {{ stage.phaseTag }}</span>
+              <div class="stage-meta-badges">
+                <span class="stage-code mono">STAGE {{ stage.index }} · {{ stage.phaseTag }}</span>
+                <span
+                  class="stage-tier-pill"
+                  :class="stage.tier === 'mvp' ? 'stage-tier-pill--mvp' : 'stage-tier-pill--prod'"
+                >
+                  {{ PART2_TIERS[stage.tier].label }}
+                </span>
+              </div>
               <h3 class="stage-title">{{ stage.title }}</h3>
               <p class="stage-subtitle">{{ stage.subtitle }}</p>
             </div>
@@ -192,7 +359,7 @@ const switchMode = async (mode) => {
           </div>
 
           <div class="stage-body-grid">
-            <!-- Left column: Actions & Modules -->
+            <!-- Left column: Actions, Optional Core Loop Pseudocode & Modules -->
             <div class="stage-col">
               <div class="pillar-block">
                 <h4 class="pillar-title">
@@ -205,6 +372,30 @@ const switchMode = async (mode) => {
                     <span>{{ act }}</span>
                   </li>
                 </ol>
+              </div>
+
+              <!-- Stage 01 Minimal Core Loop Pseudocode Figure -->
+              <div v-if="stage.pseudocode" class="pseudocode-block" aria-label="最小 Agent Loop 核心伪代码骨架">
+                <div class="pseudo-head">
+                  <span class="pseudo-badge mono">{{ stage.pseudocode.badge }}</span>
+                  <h4 class="pseudo-title">{{ stage.pseudocode.title }}</h4>
+                </div>
+
+                <div class="pseudo-code-plate" role="region" aria-label="14 行语言无关主循环伪代码">
+                  <ol class="pseudo-lines mono">
+                    <li
+                      v-for="(line, lIdx) in stage.pseudocode.lines"
+                      :key="lIdx"
+                      class="pseudo-line"
+                    >
+                      <span class="pseudo-ln">{{ String(lIdx + 1).padStart(2, '0') }}</span>
+                      <code class="pseudo-src">{{ line.code }}</code>
+                      <span v-if="line.tag" class="pseudo-tag">{{ line.tag }}</span>
+                    </li>
+                  </ol>
+                </div>
+
+                <p class="pseudo-caption">{{ stage.pseudocode.caption }}</p>
               </div>
 
               <div class="pillar-block">
@@ -268,21 +459,21 @@ const switchMode = async (mode) => {
             <button
               type="button"
               class="step-nav-btn"
-              :disabled="activeStageIndex === 0"
-              @click="selectStage(activeStageIndex - 1)"
+              :disabled="activeFilteredPos <= 0"
+              @click="goRelativeStage(-1)"
             >
               ← 上一阶段
             </button>
             <span class="step-nav-indicator mono">
-              {{ activeStageIndex + 1 }} / {{ BUILD_STAGES.length }}
+              {{ activeFilteredPos + 1 }} / {{ filteredStages.length }}
             </span>
             <button
               type="button"
               class="step-nav-btn step-nav-btn--next"
-              :disabled="activeStageIndex === BUILD_STAGES.length - 1"
-              @click="selectStage(activeStageIndex + 1)"
+              :disabled="activeFilteredPos === -1 || activeFilteredPos >= filteredStages.length - 1"
+              @click="goRelativeStage(1)"
             >
-              下一阶段 →
+              {{ nextStageLabel }}
             </button>
           </div>
         </article>
@@ -295,7 +486,7 @@ const switchMode = async (mode) => {
           <table class="study-table">
             <thead>
               <tr>
-                <th>阶段</th>
+                <th>阶段与分层</th>
                 <th>核心目标</th>
                 <th>关键模块</th>
                 <th>核心验收抓手</th>
@@ -303,13 +494,20 @@ const switchMode = async (mode) => {
             </thead>
             <tbody>
               <tr
-                v-for="(stage, idx) in BUILD_STAGES"
+                v-for="stage in stagesWithIndex"
                 :key="stage.id"
                 class="matrix-row"
-                @click="selectStage(idx)"
+                :class="{ 'is-current': viewMode === 'step' && activeStageIndex === stage.globalIdx }"
+                @click="selectStage(stage.globalIdx)"
               >
-                <td class="mono stage-col-cell">
-                  <strong>{{ stage.index }}</strong> · {{ stage.phaseTag }}
+                <td class="stage-col-cell">
+                  <span
+                    class="matrix-tier-tag"
+                    :class="stage.tier === 'mvp' ? 'matrix-tier-tag--mvp' : 'matrix-tier-tag--prod'"
+                  >
+                    {{ stage.tier === 'mvp' ? 'MVP' : '进阶' }}
+                  </span>
+                  <span class="mono"><strong>{{ stage.index }}</strong> · {{ stage.phaseTag }}</span>
                 </td>
                 <td>{{ stage.objective }}</td>
                 <td>
@@ -326,25 +524,46 @@ const switchMode = async (mode) => {
 </template>
 
 <style scoped>
+.principle-cites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.principle-cites-label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
 .roadmap-bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 18px;
-  padding: 20px 24px;
+  align-items: flex-start;
+  gap: 18px 24px;
+  padding: 22px 24px;
   border-radius: var(--radius-lg);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
 .scope-notice {
-  flex: 1 1 420px;
+  flex: 1 1 440px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
+}
+
+.scope-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .notice-tag {
@@ -352,10 +571,10 @@ const switchMode = async (mode) => {
   width: fit-content;
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--accent-primary);
-  background-color: var(--accent-primary-soft);
-  border: 1px solid var(--accent-primary-border);
+  letter-spacing: 0.05em;
+  color: var(--ink-secondary);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
   padding: 3px 10px;
   border-radius: var(--radius-pill);
 }
@@ -363,36 +582,70 @@ const switchMode = async (mode) => {
 .notice-text {
   font-size: 0.89rem;
   color: var(--ink-secondary);
-  line-height: 1.66;
+  line-height: 1.68;
+}
+
+.track-guide-note {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--accent-primary);
+  line-height: 1.6;
 }
 
 .roadmap-controls {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.progress-pair {
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
+  gap: 8px;
 }
 
 .check-summary {
   display: inline-flex;
   align-items: baseline;
-  gap: 7px;
-  min-height: var(--tap-min);
-  padding: 10px 14px;
+  gap: 8px;
+  min-height: 38px;
+  padding: 7px 12px;
   border-radius: var(--radius-sm);
-  background-color: var(--synthesis-bg);
-  border: 1px solid var(--synthesis-border);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
 }
 
-.check-count {
-  font-size: 0.88rem;
+.check-summary--mvp {
+  background-color: var(--synthesis-bg);
+  border-color: var(--synthesis-border);
+}
+
+.check-tier-tag {
+  font-size: 0.72rem;
   font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.check-summary--mvp .check-tier-tag {
   color: var(--accent-primary);
 }
 
-.check-label {
-  font-size: 0.81rem;
-  color: var(--ink-secondary);
+.check-count {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.check-summary--mvp .check-count {
+  color: var(--accent-primary);
+}
+
+.controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 .mode-switch {
@@ -408,11 +661,16 @@ const switchMode = async (mode) => {
   border: none;
   background: transparent;
   min-height: 40px;
-  padding: 6px 14px;
+  padding: 6px 12px;
   border-radius: 6px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 500;
   color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.mode-btn:hover {
+  color: var(--ink-primary);
 }
 
 .mode-btn.is-active {
@@ -422,36 +680,127 @@ const switchMode = async (mode) => {
   box-shadow: 0 2px 6px rgba(24, 24, 27, 0.08);
 }
 
-/* Stepper rail */
-.stepper-rail {
+.mode-btn--mvp.is-active {
+  color: var(--accent-primary);
+}
+
+/* Two-track grouped stepper */
+.stepper-tracks {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
   margin-bottom: 24px;
+}
+
+.track-group {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--surface-card);
+  padding: 14px 16px 16px;
+  transition: opacity 0.22s ease;
+}
+
+.track-group--mvp {
+  border-top: 2.5px solid var(--accent-primary);
+  background-color: rgba(240, 253, 250, 0.45);
+}
+
+.track-group--prod {
+  border-top: 2.5px solid var(--ink-primary);
+}
+
+.track-group.is-muted {
+  opacity: 0.46;
+}
+
+.track-group.is-muted:hover {
+  opacity: 0.85;
+}
+
+.track-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.track-code {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  margin-right: 8px;
+}
+
+.track-group--mvp .track-code {
+  color: var(--accent-primary);
+}
+
+.track-title {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.track-tagline {
+  font-size: 0.79rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+  line-height: 1.5;
+}
+
+.track-progress {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.track-group--mvp .track-progress {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary-border);
+}
+
+.track-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .step-pill {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 68px;
+  gap: 5px;
+  min-height: 66px;
   text-align: left;
-  padding: 13px 14px;
-  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
 }
 
 .step-pill:hover {
   border-color: var(--border-strong);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .step-pill.is-active {
   background-color: var(--ink-primary);
   border-color: var(--ink-primary);
   color: #ffffff;
-  box-shadow: 0 12px 24px -12px rgba(24, 24, 27, 0.42);
+  box-shadow: 0 10px 20px -12px rgba(24, 24, 27, 0.42);
+}
+
+.step-pill--mvp.is-active {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
 }
 
 .step-pill.is-complete:not(.is-active) {
@@ -468,14 +817,14 @@ const switchMode = async (mode) => {
 
 .step-index,
 .step-progress {
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   font-weight: 600;
   color: var(--ink-muted);
 }
 
 .step-pill.is-active .step-index,
 .step-pill.is-active .step-progress {
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .step-pill.is-complete:not(.is-active) .step-progress {
@@ -484,7 +833,7 @@ const switchMode = async (mode) => {
 
 .step-pill-title {
   font-family: var(--font-display);
-  font-size: 0.89rem;
+  font-size: 0.87rem;
   font-weight: 600;
   color: var(--ink-primary);
 }
@@ -519,13 +868,41 @@ const switchMode = async (mode) => {
   margin-bottom: 22px;
 }
 
+.stage-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
 .stage-code {
   display: inline-block;
   font-size: 0.76rem;
   font-weight: 600;
   color: var(--accent-primary);
   letter-spacing: 0.06em;
-  margin-bottom: 6px;
+}
+
+.stage-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.stage-tier-pill--mvp {
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+}
+
+.stage-tier-pill--prod {
+  color: var(--ink-secondary);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
 }
 
 .stage-title {
@@ -684,6 +1061,99 @@ const switchMode = async (mode) => {
   font-weight: 600;
   flex-shrink: 0;
   margin-top: 3px;
+}
+
+/* Minimal Agent Loop Pseudocode Block (Stage 01) */
+.pseudocode-block {
+  border: 1px solid var(--accent-primary-border);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-card);
+  padding: 18px 20px;
+}
+
+.pseudo-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.pseudo-badge {
+  display: inline-block;
+  width: fit-content;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.pseudo-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.pseudo-code-plate {
+  background-color: var(--ink-primary);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.pseudo-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: max-content;
+}
+
+.pseudo-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.pseudo-ln {
+  color: #71717a;
+  user-select: none;
+  flex-shrink: 0;
+  width: 20px;
+  text-align: right;
+}
+
+.pseudo-src {
+  font-family: var(--font-mono);
+  color: #f4f4f5;
+  white-space: pre;
+  flex: 1;
+}
+
+.pseudo-tag {
+  font-family: var(--font-sans);
+  font-size: 0.69rem;
+  font-weight: 500;
+  color: #5eead4;
+  background-color: rgba(15, 118, 110, 0.28);
+  border: 1px solid rgba(94, 234, 212, 0.24);
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pseudo-caption {
+  margin-top: 10px;
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: var(--ink-secondary);
 }
 
 /* Modules: hairline border-top rows instead of over-nested boxes */
@@ -847,6 +1317,7 @@ const switchMode = async (mode) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   margin-top: 26px;
   padding-top: 20px;
   border-top: 1px solid var(--border-subtle);
@@ -904,22 +1375,57 @@ const switchMode = async (mode) => {
   cursor: pointer;
 }
 
+.matrix-row.is-current td {
+  background-color: var(--accent-primary-soft);
+}
+
 .stage-col-cell {
   white-space: nowrap;
 }
 
-@media (max-width: 1024px) {
-  .stepper-rail {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.matrix-tier-tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  margin-right: 7px;
+  vertical-align: middle;
+}
+
+.matrix-tier-tag--mvp {
+  color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+}
+
+.matrix-tier-tag--prod {
+  color: var(--ink-secondary);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+}
+
+@media (max-width: 1080px) {
+  .stepper-tracks {
+    grid-template-columns: 1fr;
   }
 
   .stage-body-grid {
     grid-template-columns: 1fr;
   }
+
+  .roadmap-controls {
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .controls-row {
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 768px) {
-  .stepper-rail {
+  .track-pills {
     grid-template-columns: 1fr;
   }
 
@@ -935,19 +1441,39 @@ const switchMode = async (mode) => {
     align-items: flex-start;
   }
 
-  .roadmap-controls,
+  .progress-pair,
+  .controls-row,
   .mode-switch {
     width: 100%;
   }
 
-  .mode-switch {
+  .progress-pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
 
   .check-summary {
-    width: 100%;
     justify-content: center;
+  }
+
+  .tier-switch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mode-switch:not(.tier-switch) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mode-btn {
+    min-height: var(--tap-min);
+    padding: 6px 8px;
+    font-size: 0.78rem;
+  }
+
+  .stage-footer-nav {
+    flex-wrap: wrap;
   }
 }
 </style>

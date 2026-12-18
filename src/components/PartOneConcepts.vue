@@ -1,15 +1,44 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch, nextTick } from 'vue'
+import gsap from 'gsap'
 import CiteLink from './CiteLink.vue'
 import { PART1_DEFINITION, PART1_PROBLEMS, PART1_WHY } from '../data/part1Data'
 
 // 'all' | 'source' | 'synthesis'
 const viewFilter = ref('all')
+const showDefSources = ref(false)
+const defSourcesRef = ref(null)
 
 const isDimmed = (kind) => {
   if (viewFilter.value === 'all') return false
   return viewFilter.value !== kind
 }
+
+const animateDefSources = async () => {
+  await nextTick()
+  if (defSourcesRef.value && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    gsap.fromTo(
+      defSourcesRef.value,
+      { opacity: 0, y: 12 },
+      { opacity: 1, y: 0, duration: 0.36, ease: 'power4.out' }
+    )
+  }
+}
+
+const toggleDefSources = () => {
+  showDefSources.value = !showDefSources.value
+  if (showDefSources.value) {
+    animateDefSources()
+  }
+}
+
+// Auto-expand primary sources drawer when user explicitly focuses on public sources
+watch(viewFilter, (val) => {
+  if (val === 'source' && !showDefSources.value) {
+    showDefSources.value = true
+    animateDefSources()
+  }
+})
 </script>
 
 <template>
@@ -19,7 +48,7 @@ const isDimmed = (kind) => {
         <span class="section-eyebrow">PART 01 · 概念与缘起</span>
         <h2 class="section-title">Agent Harness 是什么、解决了什么问题、为什么需要它</h2>
         <p class="section-lead">
-          为便于核验与批判性阅读，本部分严格区分两类信息：<strong>公开资料原文观点</strong>（均附一手来源外链）与<strong>跨资料综合归纳</strong>。你可以使用下方视图开关快速聚焦其中一类。
+          先用 30 秒直觉对比看懂本质，再结合一线团队的一手公开资料相互印证。全章严格区分<strong>公开资料原文观点</strong>与<strong>综合归纳</strong>，可用下方开关按需聚焦。
         </p>
       </header>
 
@@ -32,7 +61,7 @@ const isDimmed = (kind) => {
           </div>
           <div class="legend-item">
             <span class="epistemic-badge epistemic-badge--synthesis">综合归纳</span>
-            <span class="legend-desc">青灰强调面板 · 基于多份公开资料提炼的抽象边界与学习心智</span>
+            <span class="legend-desc">青灰强调面板 · 基于多份公开资料提炼的直觉模型与抽象边界</span>
           </div>
         </div>
 
@@ -67,37 +96,59 @@ const isDimmed = (kind) => {
         </div>
       </div>
 
-      <!-- 1.1 What is Agent Harness -->
+      <!-- 1.1 What is Agent Harness (Structure inverted: Intuition first -> Synthesis -> Collapsible Primary Sources) -->
       <article class="sub-section reveal-card">
         <div class="sub-header">
           <span class="sub-num mono">1.1</span>
           <div>
             <h3 class="sub-title">Agent Harness 是什么</h3>
-            <p class="sub-desc">先看各家一线团队如何界定它，再归纳它与 Model、Framework、Prompt/Context 工程的边界。</p>
+            <p class="sub-desc">先用具体对比建立直觉与边界，再按需展开 5 家一线机构的一手定义做交叉核验。</p>
           </div>
         </div>
 
-        <div class="block-label-row">
-          <span class="epistemic-badge epistemic-badge--source">公开资料观点</span>
-          <span class="block-label-hint">以下表述均来自各机构公开文档与技术文章</span>
-        </div>
+        <!-- 30-second Intuition Contrast Panel -->
+        <div
+          class="epistemic-card epistemic-card--synthesis intuition-panel"
+          :class="{ 'is-dimmed': isDimmed('synthesis') }"
+        >
+          <div class="card-meta-row">
+            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 30 秒直觉模型</span>
+          </div>
+          <h4 class="synthesis-title">{{ PART1_DEFINITION.intuition.title }}</h4>
+          <p class="intuition-analogy">{{ PART1_DEFINITION.intuition.analogy }}</p>
 
-        <div class="source-cards-grid stagger-group">
-          <div
-            v-for="item in PART1_DEFINITION.sources"
-            :key="item.sourceId"
-            class="epistemic-card epistemic-card--source stagger-item"
-            :class="{ 'is-dimmed': isDimmed('source') }"
-          >
-            <div class="card-meta-row">
-              <CiteLink :source-id="item.sourceId" />
+          <div class="contrast-two-col">
+            <div class="contrast-box contrast-box--bare">
+              <div class="contrast-box-head">
+                <strong>{{ PART1_DEFINITION.intuition.bareModel.label }}</strong>
+                <span class="contrast-tag contrast-tag--muted">
+                  {{ PART1_DEFINITION.intuition.bareModel.tag }}
+                </span>
+              </div>
+              <ul class="contrast-list">
+                <li v-for="(pt, idx) in PART1_DEFINITION.intuition.bareModel.points" :key="idx">
+                  {{ pt }}
+                </li>
+              </ul>
             </div>
-            <h4 class="card-title">{{ item.claimTitle }}</h4>
-            <p class="card-body">{{ item.quoteSummary }}</p>
+
+            <div class="contrast-box contrast-box--harness">
+              <div class="contrast-box-head">
+                <strong>{{ PART1_DEFINITION.intuition.withHarness.label }}</strong>
+                <span class="contrast-tag contrast-tag--accent">
+                  {{ PART1_DEFINITION.intuition.withHarness.tag }}
+                </span>
+              </div>
+              <ul class="contrast-list">
+                <li v-for="(pt, idx) in PART1_DEFINITION.intuition.withHarness.points" :key="idx">
+                  {{ pt }}
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
 
-        <!-- Synthesis with Stitch hairline border-top divider rows (no 3-equal-card nesting) -->
+        <!-- Synthesis: 3 Mental Boundaries -->
         <div
           class="epistemic-card epistemic-card--synthesis synthesis-block"
           :class="{ 'is-dimmed': isDimmed('synthesis') }"
@@ -123,11 +174,48 @@ const isDimmed = (kind) => {
           </div>
         </div>
 
-        <!-- Comparison table -->
-        <div class="table-section">
+        <!-- Collapsible Primary Source Verification Drawer -->
+        <div class="sources-drawer" :class="{ 'is-dimmed': isDimmed('source') }">
+          <div class="sources-drawer-bar">
+            <div class="drawer-bar-copy">
+              <div class="drawer-badge-row">
+                <span class="epistemic-badge epistemic-badge--source">一手出处核验区</span>
+                <span class="mono drawer-count">5 家机构原始界定</span>
+              </div>
+              <p class="drawer-hint">
+                LangChain、Microsoft Learn、Martin Fowler (Thoughtworks)、Databricks 与 arXiv 70 项目实证调研如何各自界定 Harness？点击展开逐条核验。
+              </p>
+            </div>
+            <button
+              type="button"
+              class="drawer-toggle-btn"
+              :aria-expanded="showDefSources"
+              @click="toggleDefSources"
+            >
+              {{ showDefSources ? '收起一手出处 ↑' : '展开核验 5 家原始表述 ↓' }}
+            </button>
+          </div>
+
+          <div v-if="showDefSources" ref="defSourcesRef" class="source-cards-grid drawer-cards-grid">
+            <div
+              v-for="item in PART1_DEFINITION.sources"
+              :key="item.sourceId"
+              class="epistemic-card epistemic-card--source"
+            >
+              <div class="card-meta-row">
+                <CiteLink :source-id="item.sourceId" />
+              </div>
+              <h4 class="card-title">{{ item.claimTitle }}</h4>
+              <p class="card-body">{{ item.quoteSummary }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comparison table (Correctly tagged as synthesis with source references) -->
+        <div class="table-section" :class="{ 'is-dimmed': isDimmed('synthesis') }">
           <div class="table-header-row">
             <h4 class="table-title">演进对照：Prompt Engineering → Context Engineering → Harness Engineering</h4>
-            <span class="epistemic-badge epistemic-badge--source">资料整理对照</span>
+            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 附参考来源</span>
           </div>
           <div class="study-table-wrap">
             <table class="study-table">
@@ -173,6 +261,38 @@ const isDimmed = (kind) => {
           </div>
         </div>
 
+        <!-- 3-step Micro Contrast: Bare Model Failure vs Harness Recovery -->
+        <div
+          class="epistemic-card epistemic-card--synthesis mini-contrast-card"
+          :class="{ 'is-dimmed': isDimmed('synthesis') }"
+        >
+          <div class="mini-contrast-head">
+            <div>
+              <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 3 步现场对照</span>
+              <h4 class="mini-contrast-title">{{ PART1_PROBLEMS.miniContrast.title }}</h4>
+            </div>
+            <p class="mini-contrast-scenario mono">{{ PART1_PROBLEMS.miniContrast.scenario }}</p>
+          </div>
+
+          <div class="mini-steps-list">
+            <div
+              v-for="row in PART1_PROBLEMS.miniContrast.steps"
+              :key="row.step"
+              class="mini-step-row"
+            >
+              <span class="mini-step-label mono">{{ row.step }}</span>
+              <div class="mini-step-cell mini-step-cell--bare">
+                <span class="cell-pill cell-pill--risk">裸模型翻车</span>
+                <p>{{ row.bare }}</p>
+              </div>
+              <div class="mini-step-cell mini-step-cell--harness">
+                <span class="cell-pill cell-pill--ok">Harness 纠偏</span>
+                <p>{{ row.harness }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="block-label-row">
           <span class="epistemic-badge epistemic-badge--source">公开资料观点</span>
           <span class="block-label-hint">一线工程团队在真实长程与生产场景中记录的高频失效模式</span>
@@ -181,13 +301,20 @@ const isDimmed = (kind) => {
         <div class="problem-grid stagger-group">
           <div
             v-for="group in PART1_PROBLEMS.sources"
-            :key="group.sourceId"
+            :key="group.category"
             class="epistemic-card epistemic-card--source stagger-item"
             :class="{ 'is-dimmed': isDimmed('source') }"
           >
             <div class="card-meta-row card-meta-row--split">
               <h4 class="card-title">{{ group.category }}</h4>
-              <CiteLink :source-id="group.sourceId" />
+              <div class="cite-row">
+                <CiteLink
+                  v-for="sid in group.sourceIds"
+                  :key="sid"
+                  :source-id="sid"
+                  :compact="group.sourceIds.length > 1"
+                />
+              </div>
             </div>
             <ul class="bullet-list">
               <li v-for="(txt, idx) in group.items" :key="idx">{{ txt }}</li>
@@ -438,6 +565,177 @@ const isDimmed = (kind) => {
   color: var(--ink-muted);
 }
 
+/* 1.1 Intuition contrast panel */
+.intuition-panel {
+  border-radius: var(--radius-lg);
+  padding: 28px 30px;
+  margin-bottom: 20px;
+}
+
+.intuition-analogy {
+  font-size: 0.95rem;
+  line-height: 1.8;
+  color: var(--ink-secondary);
+  max-width: var(--measure-prose);
+  margin-bottom: 20px;
+}
+
+.contrast-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.contrast-box {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+}
+
+.contrast-box--bare {
+  border-top: 2.5px solid var(--ink-muted);
+}
+
+.contrast-box--harness {
+  border-top: 2.5px solid var(--accent-primary);
+}
+
+.contrast-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.contrast-box-head strong {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  color: var(--ink-primary);
+}
+
+.contrast-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.contrast-tag--muted {
+  background-color: var(--surface-subtle);
+  color: var(--ink-muted);
+}
+
+.contrast-tag--accent {
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  border: 1px solid var(--accent-primary-border);
+}
+
+.contrast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.contrast-list li {
+  position: relative;
+  padding-left: 15px;
+  font-size: 0.89rem;
+  line-height: 1.68;
+  color: var(--ink-secondary);
+}
+
+.contrast-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--ink-muted);
+}
+
+.contrast-box--harness .contrast-list li::before {
+  background-color: var(--accent-primary);
+}
+
+/* Collapsible primary sources verification drawer */
+.sources-drawer {
+  margin-top: 22px;
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-top: 2.5px solid var(--ink-primary);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  box-shadow: var(--shadow-card);
+  transition: opacity 0.24s ease;
+}
+
+.sources-drawer.is-dimmed,
+.table-section.is-dimmed {
+  opacity: 0.22;
+}
+
+.sources-drawer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.drawer-bar-copy {
+  flex: 1 1 420px;
+}
+
+.drawer-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.drawer-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.drawer-hint {
+  font-size: 0.88rem;
+  line-height: 1.66;
+  color: var(--ink-secondary);
+}
+
+.drawer-toggle-btn {
+  min-height: var(--tap-min);
+  padding: 9px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.drawer-toggle-btn:hover {
+  background-color: var(--surface-subtle);
+  border-color: var(--ink-primary);
+}
+
+.drawer-cards-grid {
+  margin-top: 20px;
+  margin-bottom: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 /* Source cards: 2-column grid (avoids 3-equal-column generic layout) */
 .source-cards-grid {
   display: grid;
@@ -542,7 +840,8 @@ const isDimmed = (kind) => {
 
 /* Table section */
 .table-section {
-  margin-top: 32px;
+  margin-top: 28px;
+  transition: opacity 0.24s ease;
 }
 
 .table-header-row {
@@ -565,6 +864,106 @@ const isDimmed = (kind) => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* 1.2 Micro Contrast: Bare Model Failure vs Harness Recovery */
+.mini-contrast-card {
+  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  margin-bottom: 26px;
+}
+
+.mini-contrast-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.mini-contrast-title {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-top: 8px;
+}
+
+.mini-contrast-scenario {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  background-color: var(--surface-card);
+  border: 1px solid var(--synthesis-border);
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+}
+
+.mini-steps-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mini-step-row {
+  display: grid;
+  grid-template-columns: 138px repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--synthesis-border);
+  align-items: start;
+}
+
+.mini-step-label {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  padding-top: 6px;
+}
+
+.mini-step-cell {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 11px 14px;
+}
+
+.mini-step-cell--bare {
+  background-color: var(--risk-bg);
+  border-color: var(--risk-border);
+}
+
+.mini-step-cell--harness {
+  border-color: var(--synthesis-border);
+}
+
+.mini-step-cell p {
+  font-size: 0.87rem;
+  line-height: 1.64;
+  color: var(--ink-secondary);
+  margin-top: 6px;
+}
+
+.mini-step-cell--bare p {
+  color: var(--risk-ink);
+}
+
+.cell-pill {
+  display: inline-block;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.cell-pill--risk {
+  background-color: rgba(190, 18, 60, 0.1);
+  color: var(--risk-ink);
+}
+
+.cell-pill--ok {
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  border: 1px solid var(--accent-primary-border);
 }
 
 /* Problems */
@@ -744,9 +1143,14 @@ const isDimmed = (kind) => {
   .metrics-bento {
     grid-template-columns: 1fr;
   }
+
+  .mini-step-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 768px) {
+  .contrast-two-col,
   .source-cards-grid,
   .problem-grid,
   .contradictions-grid,
@@ -767,7 +1171,14 @@ const isDimmed = (kind) => {
     font-size: 0.8rem;
   }
 
-  .synthesis-block {
+  .drawer-toggle-btn {
+    width: 100%;
+  }
+
+  .intuition-panel,
+  .synthesis-block,
+  .mini-contrast-card,
+  .sources-drawer {
     padding: 20px 18px;
   }
 }

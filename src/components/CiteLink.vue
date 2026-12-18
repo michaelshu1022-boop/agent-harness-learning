@@ -13,7 +13,13 @@ const props = defineProps({
   },
 })
 
-const source = computed(() => SOURCES[props.sourceId])
+const source = computed(() => {
+  const found = SOURCES[props.sourceId]
+  if (import.meta.env.DEV && !found) {
+    console.warn(`[CiteLink] 未在 sources.js 中找到对应来源 ID: "${props.sourceId}"`)
+  }
+  return found
+})
 </script>
 
 <template>
