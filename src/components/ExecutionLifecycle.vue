@@ -538,13 +538,13 @@ onUnmounted(() => {
             <span class="protocol-note-kicker mono">HOW IT WORKS IN CODE · 看懂 3 个关键原语</span>
             <ul class="protocol-points">
               <li>
-                <strong>唯一 ID 配对</strong>：模型发出的 <code class="mono">id: "call_01"</code> 与回填的 <code class="mono">tool_use_id</code> 必须严格一致，模型才能对应“哪次调用拿到了什么结果”。
+                <strong>唯一 ID 配对</strong>：模型发出的 <code class="mono">id: "call_01"</code> 与回填的 <code class="mono">tool_use_id</code> 必须严格一致，模型才能对应「哪次调用拿到了什么结果」。
               </li>
               <li>
-                <strong>大输出卸载指针</strong>：把 2,400 行原文写进临时文件 <code class="mono">offloaded_to</code>，只把 40 行核心堆栈塞回 <code class="mono">content</code>，既保上下文清爽又可随时按需回读。
+                <strong>大输出卸载指针</strong>：把 2,400 行原文写进临时文件 <code class="mono">offloaded_to</code>，只把 40 行关键堆栈塞回 <code class="mono">content</code>，既保上下文清爽又可随时按需回读。
               </li>
               <li>
-                <strong>终检打回的本质</strong>：拦截 <code class="mono">end_turn</code> 并不需要黑魔法——只是在校验失败时往 <code class="mono">messages[]</code> 末尾追加一条明确反馈并继续下一轮循环。
+                <strong>终检打回的原理</strong>：拦截 <code class="mono">end_turn</code> 并不需要黑魔法——只是在校验失败时往 <code class="mono">messages[]</code> 末尾追加一条明确反馈并继续下一轮循环。
               </li>
             </ul>
             <p class="protocol-compat-note">{{ MESSAGES_PROTOCOL_SNIPPET.protocolNote }}</p>
@@ -566,7 +566,7 @@ onUnmounted(() => {
         <div class="linear-head">
           <div>
             <h3 class="linear-title">全链路七步速查表（点击任意行定位上方物理试验台）</h3>
-            <p class="linear-sub">快速对照每一步的物理映射部件、输入状态、核心职责与流转去向。</p>
+            <p class="linear-sub">快速对照每一步的物理映射部件、输入状态、主要职责与流转去向。</p>
           </div>
         </div>
 
@@ -577,7 +577,7 @@ onUnmounted(() => {
                 <th>步骤 / 试验台工位</th>
                 <th>执行主体</th>
                 <th>输入状态</th>
-                <th>核心动作</th>
+                <th>主要动作</th>
                 <th>输出 / 流转去向</th>
               </tr>
             </thead>

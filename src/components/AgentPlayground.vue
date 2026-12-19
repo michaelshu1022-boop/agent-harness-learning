@@ -23,6 +23,7 @@ import {
   HARNESS_CHALLENGES,
   evaluateChallenge as evaluateChallengeFromData,
 } from '../data/harnessChallenges.js'
+import { FAULT_RECIPES } from '../data/faultRecipes.js'
 import * as playgroundEngine from '../lib/playgroundEngine.js'
 
 const STORAGE_KEY = 'ah-harness-challenges-v1'
@@ -123,9 +124,12 @@ const viewMode = ref('structured') // 'structured' | 'anatomy'
 const followActivePart = ref(true)
 const manualSelectedPart = ref(ANATOMY_PARTS[0]?.id || 'hopper')
 
-// 6. Baseline Diff, Recalculation Banner & Keyboard Shortcuts Popover
+// 6. Baseline Diff, Active Fault Recipe, Export Status, Recalculation Banner & Keyboard Shortcuts Popover
 const baselineSnapshot = ref(null) // { trace, label }
 const showDiffPanel = ref(false)
+const activeRecipeId = ref(null)
+const copyStatus = ref('idle') // 'idle' | 'copied' | 'error'
+const downloadStatus = ref('idle') // 'idle' | 'downloaded' | 'error'
 const recalcBanner = ref(null) // { summary, tone }
 const showShortcutsHelp = ref(false)
 
@@ -136,6 +140,8 @@ const inspectorPaneRef = ref(null)
 
 let playTimeoutId = null
 let bannerTimeoutId = null
+let copyTimeoutId = null
+let downloadTimeoutId = null
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -149,7 +155,7 @@ const loadChallengeProgress = () => {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return
     const parsed = JSON.parse(raw)
-    if (parsed && typeof parsed === 'object') {
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       challengeProgress.value = parsed
     }
   } catch {
@@ -328,6 +334,35 @@ const telemetry = computed(() => {
 })
 
 // Deterministic local fallback for compareRuns if engine hasn't exported it yet
+const extractCurveForCompare = (t) => {
+  if (!t) return []
+  if (Array.isArray(t.tokenCurve) && t.tokenCurve.length > 0) {
+    return t.tokenCurve.map((pt, idx) => ({
+      step: Number(pt.step ?? idx),
+      used: Number(pt.used ?? 0),
+      pct: Number(pt.pct ?? 0),
+    }))
+  }
+  const st = t.steps || []
+  return st.map((s, idx) => ({
+    step: idx,
+    used: Number(s?.tokens?.contextUsed ?? s?.contextTokens ?? 0),
+    pct: Number(s?.contextPct ?? 0),
+  }))
+}
+
+const isTokenCurveChanged = (baseTrace, candTrace) => {
+  const bCurve = extractCurveForCompare(baseTrace)
+  const cCurve = extractCurveForCompare(candTrace)
+  if (bCurve.length !== cCurve.length) return true
+  for (let i = 0; i < bCurve.length; i += 1) {
+    if (Math.round(bCurve[i].pct) !== Math.round(cCurve[i].pct) || bCurve[i].used !== cCurve[i].used) {
+      return true
+    }
+  }
+  return false
+}
+
 const fallbackCompareRuns = (baseTrace, candTrace) => {
   const summarize = (t) => {
     const st = t?.steps || []
@@ -337,13 +372,18 @@ const fallbackCompareRuns = (baseTrace, candTrace) => {
       m.peakContextPct ??
       t?.outcome?.peakContextPct ??
       Math.max(0, ...st.map((s) => Number(s?.contextPct || 0)))
+    const peakTokens =
+      m.peakContextTokens ??
+      Math.max(0, ...st.map((s) => Number(s?.contextTokens ?? s?.tokens?.contextUsed ?? 0)))
     return {
       totalSteps: m.totalSteps ?? st.length,
       modelCalls: m.modelCalls ?? last?.modelCallsTotal ?? 0,
       toolCalls: m.toolCalls ?? last?.toolCallsTotal ?? 0,
+      peakContextTokens: peakTokens,
       peakContextPct: peakPct,
       totalCostUsd: m.totalCostUsd ?? last?.costUsd ?? 0,
       totalDurationMs: m.totalDurationMs ?? t?.totalDurationMs ?? 0,
+      compactedSavedTokens: m.compactedSavedTokens ?? last?.compactedSavedTokens ?? 0,
       retries: m.retries ?? t?.outcome?.retriesUsed ?? 0,
       outcomeLabel: t?.outcome?.label || '验证通过',
       outcomeStatus: t?.outcome?.status || 'success',
@@ -392,8 +432,23 @@ const fallbackCompareRuns = (baseTrace, candTrace) => {
       improved: null,
     },
     {
-      key: 'peakContextPct',
+      key: 'peakContextTokens',
       label: '峰值上下文',
+      baseline: b.peakContextTokens,
+      candidate: c.peakContextTokens,
+      baselineText: playgroundEngine.formatTokens(b.peakContextTokens),
+      candidateText: playgroundEngine.formatTokens(c.peakContextTokens),
+      delta: c.peakContextTokens - b.peakContextTokens,
+      deltaText:
+        c.peakContextTokens === b.peakContextTokens
+          ? '0'
+          : `${c.peakContextTokens > b.peakContextTokens ? '+' : '-'}${playgroundEngine.formatTokens(Math.abs(c.peakContextTokens - b.peakContextTokens))}`,
+      better: 'lower',
+      improved: c.peakContextTokens < b.peakContextTokens ? true : c.peakContextTokens > b.peakContextTokens ? false : null,
+    },
+    {
+      key: 'peakContextPct',
+      label: '峰值水位 (%)',
       baseline: b.peakContextPct,
       candidate: c.peakContextPct,
       baselineText: `${b.peakContextPct}%`,
@@ -405,14 +460,14 @@ const fallbackCompareRuns = (baseTrace, candTrace) => {
     },
     {
       key: 'totalCostUsd',
-      label: '估算成本',
+      label: '预估成本',
       baseline: b.totalCostUsd,
       candidate: c.totalCostUsd,
       baselineText: playgroundEngine.formatCost(b.totalCostUsd),
       candidateText: playgroundEngine.formatCost(c.totalCostUsd),
       delta: Number((c.totalCostUsd - b.totalCostUsd).toFixed(5)),
       deltaText:
-        Math.abs(c.totalCostUsd - b.totalCostUsd) < 0.00005
+        Math.abs(c.totalCostUsd - b.totalCostUsd) < 0.00001
           ? '0'
           : `${c.totalCostUsd > b.totalCostUsd ? '+' : '-'}${playgroundEngine.formatCost(Math.abs(c.totalCostUsd - b.totalCostUsd))}`,
       better: 'lower',
@@ -420,7 +475,7 @@ const fallbackCompareRuns = (baseTrace, candTrace) => {
     },
     {
       key: 'totalDurationMs',
-      label: '总耗时',
+      label: '累计耗时',
       baseline: b.totalDurationMs,
       candidate: c.totalDurationMs,
       baselineText: fmtDur(b.totalDurationMs),
@@ -432,6 +487,21 @@ const fallbackCompareRuns = (baseTrace, candTrace) => {
           : `${c.totalDurationMs > b.totalDurationMs ? '+' : '-'}${fmtDur(Math.abs(c.totalDurationMs - b.totalDurationMs))}`,
       better: 'lower',
       improved: c.totalDurationMs < b.totalDurationMs ? true : c.totalDurationMs > b.totalDurationMs ? false : null,
+    },
+    {
+      key: 'compactedSavedTokens',
+      label: '压缩节省',
+      baseline: b.compactedSavedTokens,
+      candidate: c.compactedSavedTokens,
+      baselineText: playgroundEngine.formatTokens(b.compactedSavedTokens),
+      candidateText: playgroundEngine.formatTokens(c.compactedSavedTokens),
+      delta: c.compactedSavedTokens - b.compactedSavedTokens,
+      deltaText:
+        c.compactedSavedTokens === b.compactedSavedTokens
+          ? '0'
+          : `${c.compactedSavedTokens > b.compactedSavedTokens ? '+' : '-'}${playgroundEngine.formatTokens(Math.abs(c.compactedSavedTokens - b.compactedSavedTokens))}`,
+      better: 'higher',
+      improved: c.compactedSavedTokens > b.compactedSavedTokens ? true : c.compactedSavedTokens < b.compactedSavedTokens ? false : null,
     },
     {
       key: 'retries',
@@ -489,11 +559,27 @@ const fallbackCompareRuns = (baseTrace, candTrace) => {
     })
   }
 
+  const outcomeChanged = b.outcomeLabel !== c.outcomeLabel || b.outcomeStatus !== c.outcomeStatus
+  const stepsIdentical = firstDivergenceStep === null && bSteps.length === cSteps.length
+  const changedMetricKeys = metrics
+    .filter((row) => {
+      if (row.key === 'outcome') return outcomeChanged
+      const eps = row.key.toLowerCase().includes('cost') ? 1e-6 : 0
+      return Math.abs(Number(row.delta) || 0) > eps
+    })
+    .map((row) => row.key)
+  const metricsChanged = changedMetricKeys.length > 0 || outcomeChanged
+  const curveChanged = isTokenCurveChanged(baseTrace, candTrace)
+
   return {
     metrics,
     firstDivergenceStep,
-    outcomeChanged: b.outcomeLabel !== c.outcomeLabel || b.outcomeStatus !== c.outcomeStatus,
+    outcomeChanged,
     stepDiff,
+    stepsIdentical,
+    metricsChanged,
+    curveChanged,
+    changedMetricKeys,
   }
 }
 
@@ -562,9 +648,37 @@ const normalizeComparison = (raw, baseTrace, candTrace) => {
     })
   }
 
+  const computedChangedKeys = formattedMetrics
+    .filter((row) => {
+      if (row.key === 'outcome') return Boolean(raw.outcomeChanged) || row.baseline !== row.candidate
+      const eps = String(row.key || '').toLowerCase().includes('cost') ? 1e-6 : 0
+      return Math.abs(Number(row.delta) || 0) > eps
+    })
+    .map((row) => row.key)
+
+  const changedMetricKeys = Array.isArray(raw.changedMetricKeys)
+    ? [...new Set([...raw.changedMetricKeys, ...computedChangedKeys])]
+    : computedChangedKeys
+  const stepsIdentical =
+    typeof raw.stepsIdentical === 'boolean'
+      ? raw.stepsIdentical
+      : raw.firstDivergenceStep === null
+  const metricsChanged =
+    typeof raw.metricsChanged === 'boolean'
+      ? raw.metricsChanged || changedMetricKeys.length > 0
+      : changedMetricKeys.length > 0 || Boolean(raw.outcomeChanged)
+  const curveChanged =
+    typeof raw.curveChanged === 'boolean'
+      ? raw.curveChanged || isTokenCurveChanged(baseTrace, candTrace)
+      : isTokenCurveChanged(baseTrace, candTrace)
+
   return {
     ...raw,
     metrics: formattedMetrics,
+    stepsIdentical,
+    metricsChanged,
+    curveChanged,
+    changedMetricKeys,
   }
 }
 
@@ -800,6 +914,7 @@ const selectPresetScenario = (id) => {
   stopPlayback()
   const found = PLAYGROUND_SCENARIOS.find((s) => s.id === id)
   if (!found) return
+  activeRecipeId.value = null
   scenarioId.value = found.id
   customPromptInput.value = found.prompt
   hitlDecision.value = 'pending'
@@ -812,6 +927,7 @@ const selectPresetScenario = (id) => {
 const selectCustomMode = () => {
   if (workbenchMode.value === 'challenge') return
   stopPlayback()
+  activeRecipeId.value = null
   scenarioId.value = 'custom'
   hitlDecision.value = 'pending'
   modifiedArgs.value = ''
@@ -863,9 +979,217 @@ const toggleFault = (faultId) => {
 
 const resetConfig = () => {
   if (lockedKnobs.value.length > 0) return
+  activeRecipeId.value = null
   runRecalculationTransition(() => {
     applyConfigSnapshot(DEFAULT_PLAYGROUND_CONFIG)
   })
+}
+
+// One-Click Fault Recipes Handlers (Explore Mode)
+const applyFaultRecipe = async (recipe) => {
+  if (!recipe || workbenchMode.value !== 'explore') return
+  stopPlayback()
+  const sc = PLAYGROUND_SCENARIOS.find((s) => s.id === recipe.scenarioId) || PLAYGROUND_SCENARIOS[0]
+  activeRecipeId.value = recipe.id
+  scenarioId.value = recipe.scenarioId
+  customPromptInput.value = sc?.prompt || ''
+  applyConfigSnapshot({
+    ...DEFAULT_PLAYGROUND_CONFIG,
+    ...(recipe.config || {}),
+    faults: {
+      ...buildDefaultFaults(),
+      ...(recipe.faults || {}),
+    },
+  })
+  hitlDecision.value = recipe.hitlDecision || 'pending'
+  modifiedArgs.value = ''
+  lastEvaluation.value = null
+
+  await nextTick()
+
+  // Capture broken recipe initial run as comparison baseline for one-click repair diff
+  baselineSnapshot.value = {
+    trace: cloneTraceSafe(trace.value),
+    label: `${recipe.code} ${recipe.title}（配方初始基线）`,
+  }
+
+  currentStepIndex.value = Math.max(0, totalSteps.value - 1)
+  followActivePart.value = true
+
+  const out = currentOutcome.value
+  const isBadOutcome = ['failed', 'aborted', 'unsafe'].includes(out?.status)
+  showBanner(
+    `已复现 ${recipe.code} ${recipe.title}（结局：${out?.code || '—'}），并自动存为对比基线；调参修复后可点击「对比修复前后」`,
+    isBadOutcome ? 'rose' : 'teal',
+    6500
+  )
+}
+
+const clearFaultRecipe = () => {
+  stopPlayback()
+  activeRecipeId.value = null
+  hitlDecision.value = 'pending'
+  modifiedArgs.value = ''
+  runRecalculationTransition(() => {
+    applyConfigSnapshot(DEFAULT_PLAYGROUND_CONFIG)
+  })
+}
+
+const compareActiveRecipe = () => {
+  if (!baselineSnapshot.value) {
+    captureBaseline()
+  }
+  showDiffPanel.value = true
+}
+
+// Deterministic Run Summary Export (Copy + Markdown Download)
+const buildFallbackTraceSummary = (traceObj, { scenarioMeta, config: cfg, hitlDecision: hitl }) => {
+  const meta = scenarioMeta || traceObj?.scenarioMeta || { code: 'TRACE', title: '未知场景', prompt: '' }
+  const out = traceObj?.outcome || { label: '—', code: 'UNKNOWN', status: 'unknown', reason: '—' }
+  const m = traceObj?.metrics || traceObj?.summaryStats || {}
+  const st = Array.isArray(traceObj?.steps) ? traceObj.steps : []
+  const activeFaults = Object.entries(cfg?.faults || {})
+    .filter(([, on]) => Boolean(on))
+    .map(([k]) => k)
+  const lines = [
+    `# Agent Harness 运行摘要 — ${meta.code || 'TRACE'} · ${meta.title || '未命名场景'}`,
+    '',
+    `> Prompt: ${meta.prompt || '（无）'}`,
+    '',
+    '## 运行配置',
+    `- 模型档位: ${cfg?.modelTier || 'balanced'}`,
+    `- 上下文预算: ${playgroundEngine.formatTokens(cfg?.contextBudget || 32000)}`,
+    `- 自动压缩: ${cfg?.autoCompaction === false ? '关闭' : `开启（阈值 ${Math.round((Number(cfg?.compactionThreshold) || 0.78) * 100)}%）`}`,
+    `- 护栏策略: ${cfg?.guardrailPolicy || 'balanced'}`,
+    `- 最大步数: ${cfg?.maxSteps ?? 16}`,
+    `- 工具重试上限: ${cfg?.toolRetryLimit ?? 3}`,
+    `- 注入故障: ${activeFaults.length ? activeFaults.join(', ') : '无'}`,
+    `- HITL 决策: ${hitl || 'pending'}`,
+    '',
+    '## 运行结局',
+    `- 结局: ${out.label} (${out.code} / ${out.status})`,
+    `- 原因: ${out.reason || '—'}`,
+    '',
+    '## 关键指标',
+    `- 执行步数: ${m.totalSteps ?? st.length} 步`,
+    `- 模型调用: ${m.modelCalls ?? 0} 次`,
+    `- 工具调用: ${m.toolCalls ?? 0} 次`,
+    `- 峰值水位: ${m.peakContextPct ?? out.peakContextPct ?? 0}%`,
+    `- 预估费用: ${playgroundEngine.formatCost(m.totalCostUsd ?? 0)}`,
+    '',
+    '## 执行时间线',
+  ]
+  st.forEach((s, idx) => {
+    const seq = String(idx + 1).padStart(2, '0')
+    lines.push(`${seq}. [${s.stageCode || s.stage || 'STEP'}] ${s.title} (${Number(s.contextPct) || 0}%)`)
+  })
+  return lines.join('\n')
+}
+
+const getTraceSummaryText = () => {
+  const payload = {
+    scenarioMeta: trace.value?.scenarioMeta || activePresetScenario.value,
+    config: snapshotConfig(),
+    hitlDecision: hitlDecision.value,
+  }
+  if (typeof playgroundEngine.buildTraceSummary === 'function') {
+    return playgroundEngine.buildTraceSummary(trace.value, payload)
+  }
+  return buildFallbackTraceSummary(trace.value, payload)
+}
+
+const copyTextWithFallback = async (text) => {
+  if (typeof navigator !== 'undefined' && navigator.clipboard && typeof window !== 'undefined' && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Fall through to textarea copy fallback
+    }
+  }
+  if (typeof document === 'undefined') return false
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.position = 'fixed'
+  ta.style.top = '-9999px'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  document.body.removeChild(ta)
+  return ok
+}
+
+const handleCopySummary = async () => {
+  if (copyTimeoutId !== null) {
+    clearTimeout(copyTimeoutId)
+    copyTimeoutId = null
+  }
+  try {
+    const summary = getTraceSummaryText()
+    const ok = await copyTextWithFallback(summary)
+    if (ok) {
+      copyStatus.value = 'copied'
+      showBanner('运行摘要已复制到剪贴板（Markdown 格式）', 'teal', 3200)
+      copyTimeoutId = setTimeout(() => {
+        copyStatus.value = 'idle'
+        copyTimeoutId = null
+      }, 2200)
+    } else {
+      copyStatus.value = 'error'
+      showBanner('复制失败，请使用「下载摘要」导出 Markdown 文件', 'rose', 5000)
+      copyTimeoutId = setTimeout(() => {
+        copyStatus.value = 'idle'
+        copyTimeoutId = null
+      }, 3200)
+    }
+  } catch {
+    copyStatus.value = 'error'
+    showBanner('复制失败，请使用「下载摘要」导出 Markdown 文件', 'rose', 5000)
+    copyTimeoutId = setTimeout(() => {
+      copyStatus.value = 'idle'
+      copyTimeoutId = null
+    }, 3200)
+  }
+}
+
+const handleDownloadSummary = () => {
+  if (downloadTimeoutId !== null) {
+    clearTimeout(downloadTimeoutId)
+    downloadTimeoutId = null
+  }
+  try {
+    const summary = getTraceSummaryText()
+    const blob = new Blob([summary], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const safeId = String(scenarioId.value || 'trace').replace(/[^a-zA-Z0-9_-]/g, '-')
+    link.href = url
+    link.download = `harness-trace-${safeId}.md`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    downloadStatus.value = 'downloaded'
+    showBanner(`已下载运行摘要：harness-trace-${safeId}.md`, 'teal', 3200)
+    downloadTimeoutId = setTimeout(() => {
+      downloadStatus.value = 'idle'
+      downloadTimeoutId = null
+    }, 2200)
+  } catch {
+    downloadStatus.value = 'error'
+    showBanner('下载摘要失败，请尝试「复制摘要」', 'rose', 5000)
+    downloadTimeoutId = setTimeout(() => {
+      downloadStatus.value = 'idle'
+      downloadTimeoutId = null
+    }, 3200)
+  }
 }
 
 // Baseline & Run Diff Handlers
@@ -938,7 +1262,9 @@ const handleModeSwitch = (nextMode) => {
       config: snapshotConfig(),
       hitlDecision: hitlDecision.value,
       modifiedArgs: modifiedArgs.value,
+      activeRecipeId: activeRecipeId.value,
     }
+    activeRecipeId.value = null
     workbenchMode.value = 'challenge'
     loadChallenge(activeChallengeId.value || HARNESS_CHALLENGES[0]?.id)
   } else {
@@ -950,6 +1276,7 @@ const handleModeSwitch = (nextMode) => {
       applyConfigSnapshot(savedExploreState.value.config)
       hitlDecision.value = savedExploreState.value.hitlDecision
       modifiedArgs.value = savedExploreState.value.modifiedArgs
+      activeRecipeId.value = savedExploreState.value.activeRecipeId || null
       currentStepIndex.value = 0
     }
     dismissBanner()
@@ -1126,6 +1453,14 @@ onUnmounted(() => {
     clearTimeout(bannerTimeoutId)
     bannerTimeoutId = null
   }
+  if (copyTimeoutId !== null) {
+    clearTimeout(copyTimeoutId)
+    copyTimeoutId = null
+  }
+  if (downloadTimeoutId !== null) {
+    clearTimeout(downloadTimeoutId)
+    downloadTimeoutId = null
+  }
 })
 </script>
 
@@ -1142,7 +1477,7 @@ onUnmounted(() => {
         </div>
         <h2 class="section-title">Agent Harness 执行工作台与上下文检视器</h2>
         <p class="section-lead">
-          亲手调整模型档位、上下文预算、压缩阈值、步数与重试上限，并注入超时、溢出、Schema 报错或提示注入故障，即时观察执行轨迹与最终结局如何分叉。切到「挑战模式」完成 5 道工程排错题，或将任意运行设为基线，并排对比参数改动前后的 Token 水位、成本与分叉点。
+          亲手调整模型档位、上下文预算、压缩阈值、步数与重试上限，并一键复现典型故障配方或自由注入异常，即时观察执行轨迹与最终结局如何分叉。切到「挑战模式」完成 {{ HARNESS_CHALLENGES.length }} 道工程排错题，将任意运行设为基线并排对比 Token 水位、成本与分叉点，或导出确定性运行摘要留档。
         </p>
       </header>
 
@@ -1162,6 +1497,8 @@ onUnmounted(() => {
           :total-challenge-count="HARNESS_CHALLENGES.length"
           :has-baseline="Boolean(baselineSnapshot)"
           :is-diff-open="showDiffPanel"
+          :copy-status="copyStatus"
+          :download-status="downloadStatus"
           :scenarios="PLAYGROUND_SCENARIOS"
           :scenario-id="scenarioId"
           :prompt-input="customPromptInput"
@@ -1171,6 +1508,8 @@ onUnmounted(() => {
           @update:workbench-mode="handleModeSwitch"
           @capture-baseline="captureBaseline"
           @toggle-diff="toggleDiffPanel"
+          @copy-summary="handleCopySummary"
+          @download-summary="handleDownloadSummary"
           @select-scenario="selectPresetScenario"
           @select-custom="selectCustomMode"
           @update:prompt-input="customPromptInput = $event"
@@ -1206,10 +1545,17 @@ onUnmounted(() => {
           :locked-knobs="lockedKnobs"
           :applicability="knobApplicability"
           :recalc-banner="recalcBanner"
+          :workbench-mode="workbenchMode"
+          :fault-recipes="FAULT_RECIPES"
+          :active-recipe-id="activeRecipeId"
+          :current-outcome="currentOutcome"
           @update-config="updateConfig"
           @toggle-fault="toggleFault"
           @reset-config="resetConfig"
           @dismiss-banner="dismissBanner"
+          @apply-recipe="applyFaultRecipe"
+          @clear-recipe="clearFaultRecipe"
+          @compare-recipe="compareActiveRecipe"
         />
 
         <!-- Toggleable Run Diff Comparison Panel -->

@@ -142,12 +142,20 @@ const CHART_H = 54
 const CHART_PAD_X = 10
 const CHART_PAD_Y = 7
 
+const chartMaxPct = computed(() => {
+  const list = normalizedSteps.value
+  if (!list.length) return 100
+  return Math.max(100, ...list.map((i) => Math.max(0, Number(i.ctxPct) || 0)))
+})
+
+const hasOverflowInChart = computed(() => chartMaxPct.value > 100)
+
 const chartPoints = computed(() => {
   const list = normalizedSteps.value
   if (!list.length) return []
   const spanX = CHART_W - CHART_PAD_X * 2
   const spanY = CHART_H - CHART_PAD_Y * 2
-  const maxPct = Math.max(100, ...list.map((i) => Math.min(125, i.ctxPct)))
+  const maxPct = chartMaxPct.value
 
   return list.map((item, i) => {
     const x = list.length === 1 ? CHART_W / 2 : CHART_PAD_X + (i / (list.length - 1)) * spanX
@@ -166,13 +174,18 @@ const chartPoints = computed(() => {
 })
 
 const chartThreshold80Y = computed(() => {
-  const list = normalizedSteps.value
-  const maxPct = Math.max(100, ...list.map((i) => Math.min(125, i.ctxPct)))
+  const maxPct = chartMaxPct.value
   const spanY = CHART_H - CHART_PAD_Y * 2
   const threshPct = props.autoCompaction
     ? Math.round((Number(props.compactionThreshold) || 0.78) * 100)
     : 100
-  return Number((CHART_H - CHART_PAD_Y - (threshPct / maxPct) * spanY).toFixed(1))
+  return Number((CHART_H - CHART_PAD_Y - Math.min(1, threshPct / maxPct) * spanY).toFixed(1))
+})
+
+const chartCeiling100Y = computed(() => {
+  const maxPct = chartMaxPct.value
+  const spanY = CHART_H - CHART_PAD_Y * 2
+  return Number((CHART_H - CHART_PAD_Y - Math.min(1, 100 / maxPct) * spanY).toFixed(1))
 })
 
 const outcomeStatusKind = computed(() => {
@@ -342,6 +355,9 @@ const handleScrubberInput = (e) => {
             <i class="tw-leg-line" aria-hidden="true"></i>
             上下文水位
           </span>
+          <span v-if="hasOverflowInChart" class="tw-leg-item tw-leg-item--alert">
+            峰值 {{ chartMaxPct }}%
+          </span>
           <span v-if="compactionSet.size > 0" class="tw-leg-item tw-leg-item--compact">
             <i class="tw-leg-diamond" aria-hidden="true"></i>
             压缩点 ({{ compactionSet.size }})
@@ -364,7 +380,16 @@ const handleScrubberInput = (e) => {
           preserveAspectRatio="none"
           role="img"
         >
-          <!-- 80% compaction threshold line -->
+          <!-- 100% ceiling reference line when peak exceeds budget -->
+          <line
+            v-if="hasOverflowInChart"
+            :x1="CHART_PAD_X"
+            :x2="CHART_W - CHART_PAD_X"
+            :y1="chartCeiling100Y"
+            :y2="chartCeiling100Y"
+            class="tw-chart-ceiling"
+          />
+          <!-- Compaction threshold line -->
           <line
             :x1="CHART_PAD_X"
             :x2="CHART_W - CHART_PAD_X"
@@ -605,7 +630,7 @@ const handleScrubberInput = (e) => {
               <div class="tw-timing-meta mono">
                 <span class="tw-dur">{{ formatMs(item.durationMs) }}</span>
                 <span v-if="item.stepTokens > 0" class="tw-tok">+{{ formatTokens(item.stepTokens) }}</span>
-                <span v-else class="tw-tok tw-tok--ctx">{{ item.ctxPct }}%</span>
+                <span v-else class="tw-tok tw-tok--ctx" :class="{ 'is-alert': item.ctxPct >= 100 }">{{ item.ctxPct }}%</span>
               </div>
             </div>
           </div>
@@ -799,6 +824,11 @@ const handleScrubberInput = (e) => {
   color: var(--accent-primary, #0f766e);
 }
 
+.tw-leg-item--alert {
+  color: #be123c;
+  font-weight: 700;
+}
+
 .tw-leg-diamond {
   width: 7px;
   height: 7px;
@@ -836,6 +866,12 @@ const handleScrubberInput = (e) => {
   stroke: rgba(113, 113, 122, 0.35);
   stroke-width: 1;
   stroke-dasharray: 3 3;
+}
+
+.tw-chart-ceiling {
+  stroke: rgba(190, 18, 60, 0.55);
+  stroke-width: 1;
+  stroke-dasharray: 4 2;
 }
 
 .tw-chart-area {
@@ -1351,6 +1387,11 @@ const handleScrubberInput = (e) => {
 .tw-tok--ctx {
   color: var(--ink-muted, #71717a);
   font-weight: 500;
+}
+
+.tw-tok--ctx.is-alert {
+  color: #be123c;
+  font-weight: 700;
 }
 
 /* Inline HITL 3-Way Fork Panel */

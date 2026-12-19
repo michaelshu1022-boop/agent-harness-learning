@@ -568,6 +568,7 @@ watch(viewFilter, (val) => {
 .sub-desc {
   font-size: 0.94rem;
   color: var(--ink-muted);
+  max-width: var(--measure-prose);
 }
 
 .mono-prose {
@@ -891,6 +892,7 @@ watch(viewFilter, (val) => {
 .cite-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 

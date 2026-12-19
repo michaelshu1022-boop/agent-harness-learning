@@ -134,7 +134,7 @@ const hasAnyProgress = computed(() =>
       </div>
     </div>
 
-    <!-- Challenge Selector Cards (CH-01 .. CH-05) -->
+    <!-- Challenge Selector Cards (CH-01 .. CH-08) -->
     <div class="cb-tabs" role="tablist" aria-label="选择挑战关卡">
       <button
         v-for="ch in challenges"
@@ -401,10 +401,10 @@ const hasAnyProgress = computed(() =>
   color: var(--accent-primary, #0f766e);
 }
 
-/* Challenge Selector Grid */
+/* Challenge Selector Grid (4x2 on Desktop for CH-01 .. CH-08) */
 .cb-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   min-width: 0;
 }
@@ -414,17 +414,22 @@ const hasAnyProgress = computed(() =>
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  padding: 9px 10px;
+  padding: 9px 11px;
   border-radius: 9px;
   border: 1px solid var(--border-subtle, rgba(228, 228, 231, 0.92));
   background-color: var(--surface-card, #ffffff);
   color: var(--ink-primary, #18181b);
   text-align: left;
   min-width: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .cb-card:hover {
   border-color: var(--border-strong, #d4d4d8);
+  background-color: var(--surface-subtle, #f4f4f5);
+}
+
+.cb-card:active {
   background-color: var(--surface-subtle, #f4f4f5);
 }
 

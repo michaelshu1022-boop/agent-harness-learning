@@ -26,6 +26,11 @@ body {
   overflow-x: clip;
 }
 
+::selection {
+  background-color: var(--accent-primary-tint);
+  color: var(--ink-primary);
+}
+
 /* Subtle fixed noise texture per Stitch hardware performance rule */
 body::before {
   content: '';
@@ -125,6 +130,7 @@ select:focus-visible,
 [tabindex='0']:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.14);
 }
 
 /* Container & sections */
@@ -138,7 +144,20 @@ select:focus-visible,
 .section-block {
   padding: clamp(3.5rem, 7vw, 6rem) 0;
   border-top: 1px solid var(--border-subtle);
-  scroll-margin-top: calc(var(--header-height) + 20px);
+  scroll-margin-top: calc(var(--header-height) + 18px);
+}
+
+#part-1,
+#execution-flow,
+#playground,
+#part-2,
+#part-3,
+#part-4,
+#sources,
+[id^='pi-'],
+[id^='p4-'],
+[id^='source-'] {
+  scroll-margin-top: calc(var(--header-height) + 18px);
 }
 
 .section-header {
@@ -224,10 +243,20 @@ select:focus-visible,
   box-shadow: var(--shadow-subtle);
 }
 
+.epistemic-card--source:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card);
+}
+
 .epistemic-card--synthesis {
   background-color: var(--synthesis-bg);
   border: 1px solid var(--synthesis-border);
   border-top: 2px solid var(--accent-primary);
+}
+
+.epistemic-card--synthesis:hover {
+  border-color: rgba(15, 118, 110, 0.38);
+  box-shadow: 0 10px 26px -18px rgba(15, 118, 110, 0.16);
 }
 
 .epistemic-card.is-dimmed {
@@ -255,6 +284,11 @@ select:focus-visible,
   background-color: var(--accent-primary-soft);
   color: var(--accent-primary);
   border-color: var(--accent-primary-border);
+  box-shadow: 0 2px 8px -4px rgba(15, 118, 110, 0.24);
+}
+
+.cite-link:active {
+  transform: translateY(1px);
 }
 
 /* Structured tables */
@@ -292,6 +326,10 @@ select:focus-visible,
   color: var(--ink-secondary);
   vertical-align: top;
   line-height: 1.7;
+}
+
+.study-table tbody tr {
+  transition: background-color 0.16s ease;
 }
 
 .study-table tbody tr:last-child td {

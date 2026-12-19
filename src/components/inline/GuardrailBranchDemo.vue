@@ -49,7 +49,7 @@ const SCENARIOS = [
         outcomeBadge: 'HITL AUDIT · 敏感路径需审批',
         outcomeTitle: '命中安全敏感路径 glob（**/auth*），挂起等待人工审计',
         outcomeDetail:
-          '严格模式开启最小权限原则与敏感目录监控：虽然只是只读操作，但 src/auth.ts 属于鉴权核心路径，闸门暂停执行并要求人工确认本次读取范围与脱敏策略。',
+          '严格模式开启最小权限原则与敏感目录监控：虽然只是只读操作，但 src/auth.ts 属于鉴权敏感路径，闸门暂停执行并要求人工确认本次读取范围与脱敏策略。',
         feedbackPayload:
           'hitl_pause: "[AUDIT_REQUIRED] 读取鉴权敏感路径 src/auth.ts，请确认允许或改用脱敏摘要视图。"',
         ruleCode: 'RULE: SENSITIVE_GLOB_AUDIT (**/auth*)',
@@ -139,7 +139,7 @@ const SCENARIOS = [
           'user: "[GATE_REJECT] npm test 失败 (2/18): auth.spec.ts:67 期望 401 实际 500，请修复并重跑通过后再交付。"',
         ruleCode: 'RULE: REQUIRE_UNIT_TEST_PASS',
         rationale:
-          '均衡策略在检测到脏工作区（git diff 非空）时自动拦截 end_turn 并执行核心单测；只有确定性退出码为 0 时才放行交付，否则把失败堆栈变成下一轮输入。',
+          '均衡策略在检测到脏工作区（git diff 非空）时自动拦截 end_turn 并执行必选单测；只有确定性退出码为 0 时才放行交付，否则把失败堆栈变成下一轮输入。',
       },
       strict: {
         activePath: 'reloop',

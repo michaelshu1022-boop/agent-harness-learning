@@ -5,9 +5,11 @@ import { formatTokens, formatCost } from '../../lib/playgroundEngine.js'
 const props = defineProps({
   workbenchMode: { type: String, default: 'explore' }, // 'explore' | 'challenge'
   solvedChallengeCount: { type: Number, default: 0 },
-  totalChallengeCount: { type: Number, default: 5 },
+  totalChallengeCount: { type: Number, default: 8 },
   hasBaseline: { type: Boolean, default: false },
   isDiffOpen: { type: Boolean, default: false },
+  copyStatus: { type: String, default: 'idle' }, // 'idle' | 'copied' | 'error'
+  downloadStatus: { type: String, default: 'idle' }, // 'idle' | 'downloaded' | 'error'
   scenarios: { type: Array, default: () => [] },
   scenarioId: { type: String, required: true },
   promptInput: { type: String, default: '' },
@@ -33,6 +35,8 @@ const emit = defineEmits([
   'update:workbenchMode',
   'capture-baseline',
   'toggle-diff',
+  'copy-summary',
+  'download-summary',
   'select-scenario',
   'select-custom',
   'update:promptInput',
@@ -136,6 +140,49 @@ defineExpose({
         >
           <span>对比基线</span>
           <kbd class="sc-kbd mono">C</kbd>
+        </button>
+
+        <span class="sc-action-sep" aria-hidden="true"></span>
+
+        <button
+          type="button"
+          class="sc-export-btn"
+          :class="{
+            'is-done': copyStatus === 'copied',
+            'is-error': copyStatus === 'error',
+          }"
+          title="复制当前运行的确定性 Markdown 摘要到剪贴板"
+          @click="emit('copy-summary')"
+        >
+          <span>
+            {{
+              copyStatus === 'copied'
+                ? '已复制 ✓'
+                : copyStatus === 'error'
+                  ? '复制失败'
+                  : '复制摘要'
+            }}
+          </span>
+        </button>
+        <button
+          type="button"
+          class="sc-export-btn"
+          :class="{
+            'is-done': downloadStatus === 'downloaded',
+            'is-error': downloadStatus === 'error',
+          }"
+          title="下载当前运行的 Markdown 摘要文件 (.md)"
+          @click="emit('download-summary')"
+        >
+          <span>
+            {{
+              downloadStatus === 'downloaded'
+                ? '已下载 ✓'
+                : downloadStatus === 'error'
+                  ? '下载失败'
+                  : '下载摘要'
+            }}
+          </span>
         </button>
       </div>
     </div>
@@ -326,7 +373,8 @@ defineExpose({
 }
 
 .sc-base-btn,
-.sc-diff-btn {
+.sc-diff-btn,
+.sc-export-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -339,11 +387,41 @@ defineExpose({
   font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
 
 .sc-base-btn:hover,
-.sc-diff-btn:hover {
+.sc-diff-btn:hover,
+.sc-export-btn:hover {
   background-color: var(--surface-subtle, #f4f4f5);
+}
+
+.sc-action-sep {
+  width: 1px;
+  height: 18px;
+  background-color: var(--border-strong, #d4d4d8);
+  margin: 0 2px;
+  flex: none;
+}
+
+.sc-export-btn {
+  color: var(--ink-secondary, #52525b);
+}
+
+.sc-export-btn:hover {
+  color: var(--ink-primary, #18181b);
+}
+
+.sc-export-btn.is-done {
+  background-color: var(--accent-primary-soft, #f0fdfa);
+  border-color: var(--accent-primary, #0f766e);
+  color: var(--accent-primary, #0f766e);
+}
+
+.sc-export-btn.is-error {
+  background-color: var(--risk-bg, #fff1f2);
+  border-color: rgba(190, 18, 60, 0.36);
+  color: #be123c;
 }
 
 .sc-base-dot {

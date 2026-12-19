@@ -148,7 +148,7 @@ const simulation = computed(() => {
         status = !enabled && tpl.r === 3 ? 'NOISE SPIKE' : 'CONTEXT ROT'
         tone = 'rose'
         event = enabled
-          ? `当前占用 ${prePct}%（${formatK(preTotal)} / ${formatK(budget)}）：虽尚未触及 ${thresh}% 压缩阈值，但已越过 80% 注意力甜点区，模型遗忘早期约束的风险显著上升。`
+          ? `当前占用 ${prePct}%（${formatK(preTotal)} / ${formatK(budget)}）：虽尚未触及 ${thresh}% 压缩阈值，但已越过 80% 注意力甜点区，模型遗忘早期约束的风险明显上升。`
           : `关闭治理状态下占用升至 ${prePct}%（${formatK(preTotal)} / ${formatK(budget)}）：海量日志噪音稀释关键约束，模型出现 Context Rot 与重复修改倾向。`
         survived = [
           '注意力信噪比下降（≥ 80% 警戒区）',
@@ -575,7 +575,7 @@ const areaStr = computed(() => {
       <p class="event-text">{{ current.event }}</p>
       <div class="survived-strip">
         <span class="survived-kicker mono">
-          {{ current.tone === 'rose' ? 'DIAGNOSTIC · 风险与补救诊断' : 'MUST SURVIVE · 当前窗口核心保活信息' }}
+          {{ current.tone === 'rose' ? 'DIAGNOSTIC · 风险与补救诊断' : 'MUST SURVIVE · 当前窗口必留保活信息' }}
         </span>
         <ul class="survived-chips">
           <li v-for="(item, idx) in current.survived" :key="idx">{{ item }}</li>

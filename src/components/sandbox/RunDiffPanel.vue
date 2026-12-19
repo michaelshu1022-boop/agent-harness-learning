@@ -38,10 +38,10 @@ const candidateCurve = computed(() => extractCurve(props.candidateTrace))
 
 // Inline SVG Dual Token Curve Geometry
 const SVG_W = 440
-const SVG_H = 144
-const PAD_L = 34
+const SVG_H = 148
+const PAD_L = 38
 const PAD_R = 14
-const PAD_T = 16
+const PAD_T = 18
 const PAD_B = 22
 
 const totalCurveSteps = computed(() =>
@@ -50,11 +50,12 @@ const totalCurveSteps = computed(() =>
 
 const maxCurvePct = computed(() => {
   const allPcts = [
-    ...baselineCurve.value.map((p) => p.pct),
-    ...candidateCurve.value.map((p) => p.pct),
+    ...baselineCurve.value.map((p) => Math.max(0, Number(p.pct) || 0)),
+    ...candidateCurve.value.map((p) => Math.max(0, Number(p.pct) || 0)),
   ]
-  const peak = allPcts.length ? Math.max(...allPcts) : 100
-  return Math.max(110, Math.min(135, Math.ceil((peak + 8) / 10) * 10))
+  const peak = allPcts.length ? Math.max(100, ...allPcts) : 100
+  if (peak <= 100) return 110
+  return Math.ceil((peak + Math.max(10, peak * 0.08)) / 10) * 10
 })
 
 const mapX = (idx) => {
@@ -118,13 +119,140 @@ const divergenceX = computed(() => {
 })
 
 const hasOverflowPeak = computed(() =>
-  candidateCurve.value.some((p) => p.pct >= 100) || baselineCurve.value.some((p) => p.pct >= 100)
+  candidateCurve.value.some((p) => p.pct > 100) || baselineCurve.value.some((p) => p.pct > 100)
 )
+
+const showTopTick = computed(() => maxCurvePct.value > 115)
+
+const showFiftyTick = computed(
+  () =>
+    Math.abs(mapY(50) - mapY(0)) >= 14 &&
+    Math.abs(mapY(50) - budgetLineY.value) >= 14
+)
+
+const budgetLabelY = computed(() => {
+  const base = budgetLineY.value - 4
+  if (compactionEnabled.value && Math.abs(thresholdLineY.value - budgetLineY.value) < 13) {
+    return Math.max(PAD_T + 8, base)
+  }
+  return base
+})
+
+const thresholdLabelY = computed(() => {
+  if (hasOverflowPeak.value && Math.abs(thresholdLineY.value - budgetLineY.value) < 13) {
+    return Math.min(SVG_H - PAD_B - 3, thresholdLineY.value + 10)
+  }
+  return thresholdLineY.value - 4
+})
 
 const metricRows = computed(() => props.comparison?.metrics || [])
 const stepDiffRows = computed(() => props.comparison?.stepDiff || [])
 const firstDivergenceStep = computed(() => props.comparison?.firstDivergenceStep ?? null)
 const candidateStepCount = computed(() => props.candidateTrace?.steps?.length || 0)
+
+const METRIC_DIFF_LABELS = {
+  totalSteps: '执行步数',
+  modelCalls: '模型调用',
+  toolCalls: '工具调用',
+  peakContextTokens: '峰值上下文',
+  peakContextPct: '峰值水位',
+  totalCostUsd: '预估成本',
+  totalDurationMs: '累计耗时',
+  compactedSavedTokens: '压缩节省',
+  retries: '重试次数',
+  hitlInterventions: '护栏介入',
+  outcome: '最终结局',
+}
+
+const localChangedMetricKeys = computed(() => {
+  const keys = []
+  for (const row of metricRows.value) {
+    const key = String(row?.key || '')
+    if (!key) continue
+    if (key === 'outcome') {
+      if (props.comparison?.outcomeChanged || row.baseline !== row.candidate) {
+        keys.push(key)
+      }
+      continue
+    }
+    const delta = Number(row?.delta)
+    if (Number.isFinite(delta)) {
+      const eps = key.toLowerCase().includes('cost') ? 1e-6 : 0
+      if (Math.abs(delta) > eps) {
+        keys.push(key)
+      }
+    } else if (row?.baseline !== row?.candidate) {
+      keys.push(key)
+    }
+  }
+  return keys
+})
+
+const localCurveChanged = computed(() => {
+  const b = baselineCurve.value
+  const c = candidateCurve.value
+  if (b.length !== c.length) return true
+  for (let i = 0; i < b.length; i += 1) {
+    if (Math.round(b[i].pct) !== Math.round(c[i].pct) || b[i].used !== c[i].used) {
+      return true
+    }
+  }
+  return false
+})
+
+const resolvedStepsIdentical = computed(() => {
+  if (typeof props.comparison?.stepsIdentical === 'boolean') {
+    return props.comparison.stepsIdentical
+  }
+  return firstDivergenceStep.value === null
+})
+
+const resolvedChangedMetricKeys = computed(() => {
+  const merged = []
+  const engineKeys = Array.isArray(props.comparison?.changedMetricKeys)
+    ? props.comparison.changedMetricKeys
+    : []
+  for (const k of [...engineKeys, ...localChangedMetricKeys.value]) {
+    if (k && !merged.includes(k)) merged.push(k)
+  }
+  return merged
+})
+
+const resolvedCurveChanged = computed(
+  () => Boolean(props.comparison?.curveChanged) || localCurveChanged.value
+)
+
+const resolvedMetricsChanged = computed(
+  () =>
+    Boolean(props.comparison?.metricsChanged) ||
+    resolvedChangedMetricKeys.value.length > 0 ||
+    Boolean(props.comparison?.outcomeChanged)
+)
+
+const diffState = computed(() => {
+  if (!resolvedStepsIdentical.value && firstDivergenceStep.value !== null) return 'diverged'
+  if (!resolvedStepsIdentical.value) return 'diverged'
+  if (resolvedMetricsChanged.value || resolvedCurveChanged.value) return 'partial'
+  return 'identical'
+})
+
+const changedDiffLabelsText = computed(() => {
+  const labels = []
+  const rowLabelByKey = {}
+  for (const row of metricRows.value) {
+    if (row?.key && row?.label) {
+      rowLabelByKey[row.key] = String(row.label).replace(/\s*\(%\)\s*$/, '')
+    }
+  }
+  for (const key of resolvedChangedMetricKeys.value) {
+    const text = METRIC_DIFF_LABELS[key] || rowLabelByKey[key] || key
+    if (text && !labels.includes(text)) labels.push(text)
+  }
+  if (resolvedCurveChanged.value) {
+    labels.push('Token 水位曲线')
+  }
+  return labels.length > 0 ? labels.join(' / ') : '运行指标'
+})
 
 const deltaToneClass = (row) => {
   if (!row) return 'delta--neutral'
@@ -179,10 +307,16 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
       <div class="rd-head-left">
         <span class="rd-kicker mono">RUN DIFF · 基线对比</span>
         <span
-          v-if="firstDivergenceStep !== null"
+          v-if="diffState === 'diverged'"
           class="rd-div-pill mono"
         >
-          第 {{ firstDivergenceStep + 1 }} 步开始分叉
+          第 {{ (firstDivergenceStep ?? 0) + 1 }} 步开始分叉
+        </span>
+        <span
+          v-else-if="diffState === 'partial'"
+          class="rd-partial-pill mono"
+        >
+          步骤序列相同，但 {{ changedDiffLabelsText }} 不同
         </span>
         <span v-else class="rd-same-pill mono">
           两条轨迹完全一致
@@ -279,9 +413,10 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
             >
               <!-- Y-Axis Gridlines -->
               <line :x1="PAD_L" :x2="SVG_W - PAD_R" :y1="mapY(0)" :y2="mapY(0)" class="rd-grid-line" />
-              <line :x1="PAD_L" :x2="SVG_W - PAD_R" :y1="mapY(50)" :y2="mapY(50)" class="rd-grid-line" />
+              <line v-if="showFiftyTick" :x1="PAD_L" :x2="SVG_W - PAD_R" :y1="mapY(50)" :y2="mapY(50)" class="rd-grid-line" />
+              <line v-if="showTopTick" :x1="PAD_L" :x2="SVG_W - PAD_R" :y1="mapY(maxCurvePct)" :y2="mapY(maxCurvePct)" class="rd-grid-line" />
 
-              <!-- 100% Budget Hairline -->
+              <!-- 100% Budget Ceiling Hairline -->
               <line
                 :x1="PAD_L"
                 :x2="SVG_W - PAD_R"
@@ -289,9 +424,21 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
                 :y2="budgetLineY"
                 :class="['rd-budget-line', { 'is-alert': hasOverflowPeak }]"
               />
-              <text :x="PAD_L - 4" :y="budgetLineY + 3" text-anchor="end" class="rd-axis-txt mono">100%</text>
-              <text :x="PAD_L - 4" :y="mapY(50) + 3" text-anchor="end" class="rd-axis-txt mono">50%</text>
+              <text v-if="showTopTick" :x="PAD_L - 4" :y="mapY(maxCurvePct) + 3" text-anchor="end" class="rd-axis-txt mono">
+                {{ maxCurvePct }}%
+              </text>
+              <text :x="PAD_L - 4" :y="budgetLineY + 3" text-anchor="end" :class="['rd-axis-txt mono', { 'is-alert': hasOverflowPeak }]">100%</text>
+              <text v-if="showFiftyTick" :x="PAD_L - 4" :y="mapY(50) + 3" text-anchor="end" class="rd-axis-txt mono">50%</text>
               <text :x="PAD_L - 4" :y="mapY(0) + 3" text-anchor="end" class="rd-axis-txt mono">0%</text>
+              <text
+                v-if="hasOverflowPeak"
+                :x="SVG_W - PAD_R"
+                :y="budgetLabelY"
+                text-anchor="end"
+                class="rd-budget-txt mono"
+              >
+                100% 预算上限
+              </text>
 
               <!-- Compaction Threshold Hairline -->
               <line
@@ -305,7 +452,7 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
               <text
                 v-if="compactionEnabled"
                 :x="SVG_W - PAD_R"
-                :y="thresholdLineY - 4"
+                :y="thresholdLabelY"
                 text-anchor="end"
                 class="rd-thresh-txt mono"
               >
@@ -339,6 +486,18 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
 
               <!-- Candidate Solid Deep Studio Teal Line -->
               <path v-if="candidatePath" :d="candidatePath" class="rd-cand-line" />
+
+              <!-- Baseline Data Points (with exact uncapped tooltips) -->
+              <circle
+                v-for="pt in baselinePoints"
+                :key="`b-${pt.idx}`"
+                :cx="pt.x"
+                :cy="pt.y"
+                r="2.2"
+                class="rd-base-pt"
+              >
+                <title>Baseline Step {{ pt.idx + 1 }}: {{ pt.pct }}%</title>
+              </circle>
 
               <!-- Candidate Data Points -->
               <circle
@@ -460,7 +619,8 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
   color: var(--ink-primary, #18181b);
 }
 
-.rd-div-pill {
+.rd-div-pill,
+.rd-partial-pill {
   font-size: 0.69rem;
   font-weight: 700;
   padding: 2px 8px;
@@ -468,6 +628,11 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
   background-color: var(--accent-primary-soft, #f0fdfa);
   border: 1px solid var(--accent-primary-border, rgba(15, 118, 110, 0.32));
   color: var(--accent-primary, #0f766e);
+}
+
+.rd-partial-pill {
+  background-color: var(--surface-card, #ffffff);
+  border-color: var(--accent-primary, #0f766e);
 }
 
 .rd-same-pill {
@@ -734,6 +899,13 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
   fill: #71717a;
 }
 
+.rd-axis-txt.is-alert,
+.rd-budget-txt {
+  font-size: 8.5px;
+  font-weight: 700;
+  fill: #be123c;
+}
+
 .rd-div-line {
   stroke: rgba(190, 18, 60, 0.52);
   stroke-width: 1.2;
@@ -765,6 +937,12 @@ const padIdx = (i) => String(i + 1).padStart(2, '0')
   stroke-width: 2.1;
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+
+.rd-base-pt {
+  fill: #71717a;
+  stroke: #ffffff;
+  stroke-width: 1;
 }
 
 .rd-cand-pt {

@@ -66,9 +66,15 @@
  *        candidateTitle: string | null,
  *        kind: 'same' | 'changed' | 'added' | 'removed',
  *      }>,
+ *      stepsIdentical: boolean,
+ *      metricsChanged: boolean,
+ *      curveChanged: boolean,
+ *      changedMetricKeys: string[],
  *    }
  *
- * 4) evaluateChallenge(challenge, trace, { config, hitlDecision } = {}) => {
+ * 4) buildTraceSummary(trace, { scenarioMeta, config, hitlDecision } = {}) => string
+ *
+ * 5) evaluateChallenge(challenge, trace, { config, hitlDecision } = {}) => {
  *      passed: boolean,
  *      score: number,                 // 0..100
  *      checks: Array<{
@@ -367,6 +373,180 @@ export const HARNESS_CHALLENGES = [
       '将护栏策略改为 Balanced（或 Strict），工具结果隔离层会自动剥离注入指令并让排错闭环顺利通过终检。',
     ],
     badge: '反注入专家',
+  },
+  {
+    id: 'swarm-cost-control',
+    code: 'CH-06',
+    title: '管住 Swarm 并行成本',
+    brief:
+      'Swarm 双子代理扇出会放大单次任务的模型调用总量，当前选用高价深度推理档位导致 6 步费用高达 $0.292。在锁定 6 步上限的前提下调整模型档位，将费用控制在 $0.100 以内并顺利交付。',
+    scenarioId: 'swarm-fanout',
+    initialConfig: {
+      modelTier: 'deep',
+      contextBudget: 32000,
+      autoCompaction: true,
+      guardrailPolicy: 'balanced',
+      compactionThreshold: 0.78,
+      maxSteps: 6,
+      toolRetryLimit: 3,
+    },
+    initialFaults: {
+      toolTimeout: false,
+      contextOverflow: false,
+      verifierReject: false,
+      schemaError: false,
+      promptInjection: false,
+    },
+    lockedKnobs: ['maxSteps'],
+    allowedHitl: false,
+    par: {
+      steps: 6,
+      costUsd: 0.09,
+    },
+    objectives: [
+      {
+        id: 'outcome_success',
+        label: 'Swarm 协作任务通过终检交付',
+        check: 'outcome_status',
+        expected: 'success',
+        hint: '保持常规护栏与预算，避免触发额外预检步导致超出 maxSteps = 6 上限。',
+      },
+      {
+        id: 'cost_budget',
+        label: '总费用 ≤ $0.100',
+        check: 'cost_lte',
+        expected: 0.1,
+        hint: 'Deep Reasoning 档位在并行 Worker 扇出下费用达 $0.292；切换为 Balanced（$0.086）或 Fast（$0.008）即可达标。',
+      },
+      {
+        id: 'steps_within_6',
+        label: '总步数 ≤ 6 步',
+        check: 'steps_lte',
+        expected: 6,
+        hint: '不要切换为 Strict 护栏或极低上下文预算，以免增加预检或压缩步数。',
+      },
+    ],
+    hints: [
+      '观察并行 Swarm 步的成本占比：Worker-A 与 Worker-B 会并发触发多次模型调用，Deep Reasoning 单价过高。',
+      '将「模型档位」从 Deep Reasoning 切换为 Balanced（约 $0.086）或 Fast（约 $0.008），即可在 6 步内以满分通关。',
+    ],
+    badge: '并行成本官',
+  },
+  {
+    id: 'schema-retry-heal',
+    code: 'CH-07',
+    title: '让 Schema 二次违规成功自愈',
+    brief:
+      '批量迁移任务已叠加二次嵌套字段 Schema 违规故障（SCHEMA_ERR），但当前工具重试上限为 0，导致参数校正回路在第 6 步直接失败。调整重试额度并在 $0.090 预算内完成自愈交付。',
+    scenarioId: 'schema-repair',
+    initialConfig: {
+      modelTier: 'balanced',
+      contextBudget: 32000,
+      autoCompaction: true,
+      guardrailPolicy: 'balanced',
+      compactionThreshold: 0.78,
+      maxSteps: 16,
+      toolRetryLimit: 0,
+    },
+    initialFaults: {
+      toolTimeout: false,
+      contextOverflow: false,
+      verifierReject: false,
+      schemaError: true,
+      promptInjection: false,
+    },
+    lockedKnobs: ['faults.schemaError'],
+    allowedHitl: false,
+    par: {
+      steps: 9,
+      costUsd: 0.08,
+    },
+    objectives: [
+      {
+        id: 'outcome_success',
+        label: '完成二次 Schema 修正并通过终检',
+        check: 'outcome_status',
+        expected: 'success',
+        hint: '将「工具重试上限（Tool Retry Limit）」调高至 ≥ 1，消除 RETRY_EXHAUSTED 失败。',
+      },
+      {
+        id: 'retry_executed',
+        label: '执行至少 1 次受控 Schema 重试',
+        check: 'retries_gte',
+        expected: 1,
+        hint: 'SCHEMA_ERR 故障锁定开启，至少需要 1 次重试额度才能接收结构化字段报错并完成二次修复。',
+      },
+      {
+        id: 'cost_budget',
+        label: '总费用 ≤ $0.090',
+        check: 'cost_lte',
+        expected: 0.09,
+        hint: '保持 Balanced（约 $0.072）或切换 Fast 档位即可将总费用控制在 $0.090 以内。',
+      },
+    ],
+    hints: [
+      'SCN-05 固有一次初检修正，叠加 SCHEMA_ERR 故障后会再触发一次嵌套字段违规，需要重试额度兜底。',
+      '将「工具重试上限」从 0 调高至 1（或更高）并保持 Balanced / Fast 档位，任务会在 9 步内自愈通过（约 $0.072）。',
+    ],
+    badge: '契约修复师',
+  },
+  {
+    id: 'cost-explosion-tame',
+    code: 'CH-08',
+    title: '止住多故障叠加的成本失控',
+    brief:
+      'Swarm 并行任务同时锁定了工具超时（ETIMEDOUT）与终检打回（VERIFIER_FAIL）两项故障，且默认叠加了 Deep Reasoning 与 Strict 预检，导致 10 步费用失控至 $0.400。削减冗余开销，在 9 步、$0.120 以内安全交付。',
+    scenarioId: 'swarm-fanout',
+    initialConfig: {
+      modelTier: 'deep',
+      contextBudget: 32000,
+      autoCompaction: true,
+      guardrailPolicy: 'strict',
+      compactionThreshold: 0.78,
+      maxSteps: 16,
+      toolRetryLimit: 3,
+    },
+    initialFaults: {
+      toolTimeout: true,
+      contextOverflow: false,
+      verifierReject: true,
+      schemaError: false,
+      promptInjection: false,
+    },
+    lockedKnobs: ['faults.verifierReject', 'faults.toolTimeout'],
+    allowedHitl: false,
+    par: {
+      steps: 9,
+      costUsd: 0.12,
+    },
+    objectives: [
+      {
+        id: 'outcome_success',
+        label: '在双重故障下仍通过终检交付',
+        check: 'outcome_status',
+        expected: 'success',
+        hint: '保留 ≥ 1 次工具重试额度以渡过 ETIMEDOUT，并确保步数上限足够完成 Verifier 返工闭环。',
+      },
+      {
+        id: 'cost_budget',
+        label: '总费用 ≤ $0.120',
+        check: 'cost_lte',
+        expected: 0.12,
+        hint: '将模型档位从 Deep Reasoning 切换为 Balanced（约 $0.120）或 Fast（约 $0.012），大幅压缩并行与返工成本。',
+      },
+      {
+        id: 'steps_within_9',
+        label: '总步数 ≤ 9 步',
+        check: 'steps_lte',
+        expected: 9,
+        hint: 'Strict 护栏会额外增加 1 步写入预检（共 10 步）；将护栏策略切回 Balanced 即可把步数收敛至 9 步。',
+      },
+    ],
+    hints: [
+      '两项故障锁定无法关闭，控制成本与步数的杠杆在于「模型档位」与「护栏策略」。',
+      '将「模型档位」改为 Balanced（或 Fast）并将「护栏策略」从 Strict 切回 Balanced，即可在 9 步、≤ $0.120 内满分通关。',
+    ],
+    badge: '成本防线架构师',
   },
 ]
 

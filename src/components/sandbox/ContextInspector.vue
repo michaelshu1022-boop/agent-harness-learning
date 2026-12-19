@@ -376,6 +376,7 @@ const highlightJson = (data) => {
             class="ci-meter-track"
             role="progressbar"
             :aria-valuenow="Math.min(100, contextPct)"
+            :aria-valuetext="`上下文水位 ${contextPct}%`"
             aria-valuemin="0"
             aria-valuemax="100"
           >

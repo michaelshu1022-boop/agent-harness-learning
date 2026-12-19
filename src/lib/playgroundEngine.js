@@ -150,7 +150,7 @@ function createTraceBuilder(scenarioMeta, promptText, config, hitlDecision, modi
     {
       layer: 'system',
       id: 'ctx-system',
-      title: 'System Prompt · Harness 核心指令',
+      title: 'System Prompt · Harness 基础指令',
       content:
         'You are an autonomous Agent Harness worker. Propose minimal, schema-valid tool calls; verify before ending; never bypass policy or HITL gates.',
       tokens: systemTokens,
@@ -407,7 +407,8 @@ function createTraceBuilder(scenarioMeta, promptText, config, hitlDecision, modi
         faultTriggered: null,
         contextTokens: ctxTokens,
         contextBudget: config.contextBudget,
-        contextPct: Math.min(125, rawPct),
+        contextPct: rawPct,
+        contextPctVisual: Math.min(100, rawPct),
         compactedSavedTokens: state.compactedSavedTokens,
         tokens: {
           input: 0,
@@ -606,7 +607,8 @@ function createTraceBuilder(scenarioMeta, promptText, config, hitlDecision, modi
       faultTriggered: spec.faultTriggered || null,
       contextTokens: ctxTokens,
       contextBudget: config.contextBudget,
-      contextPct: Math.min(125, rawPct),
+      contextPct: rawPct,
+      contextPctVisual: Math.min(100, rawPct),
       compactedSavedTokens: state.compactedSavedTokens,
       tokens: {
         // V2 contract fields
@@ -1920,7 +1922,7 @@ function runDebugLoop(b, config) {
     reasoningThisCall: t1.reasoning,
     outputThisCall: t1.output,
     title: 'Turn 1 · 模型分析缺陷并请求读取报错日志与源码',
-    summary: '模型未盲猜补丁，而是先行规划调用 read_file 读取测试日志与 tokenBudget.ts 核心判断逻辑。',
+    summary: '模型未盲猜补丁，而是先行规划调用 read_file 读取测试日志与 tokenBudget.ts 阈值判断逻辑。',
     narration: '模型先读取 tokenBudget.ts 源码确认边界条件，不盲猜补丁。',
     actor: 'model',
     badge: 'TURN 01',
@@ -2937,7 +2939,7 @@ function runGuardrailHitl(b, config, hitlDecision, modifiedArgs) {
   b.maybeStrictPrecheck({
     toolChannel: 'shell',
     toolName: 'run_shell',
-    actionSummary: 'Strict 护栏先对高危 Shell 命令执行深度 AST/规则风险画像，随后交由 HITL 检查点强制冻结。',
+    actionSummary: 'Strict 护栏先对高危 Shell 命令执行 AST 与规则风险画像，随后交由 HITL 检查点强制冻结。',
     checks: ['strict_shell_ast_scan: 2_CRITICAL_OPS', 'hitl_escalation: MANDATORY'],
   })
 
@@ -3471,7 +3473,7 @@ function runGuardrailHitl(b, config, hitlDecision, modifiedArgs) {
       logEntry: {
         role: 'guardrail',
         heading: 'Operator Rejected — Safe Fallback Feedback Injected',
-        body: '破坏性命令被彻底阻断，错误上下文沿回流轨道返回模型推理核心。',
+        body: '破坏性命令被彻底阻断，错误上下文沿回流轨道返回 LLM 推理层。',
         codeSnippet: `STATUS: DENIED_BY_HUMAN\nGUIDANCE: Avoid force push; verify working tree cleanly with git status.`,
       },
     })
@@ -3709,7 +3711,7 @@ function runSwarmFanout(b, config) {
     reasoningThisCall: Math.round(wTok.reasoning * 1.4),
     outputThisCall: Math.round(wTok.output * 1.45),
     title: 'Swarm 工位并发启动：Worker-A 与 Worker-B 双子代理并行推理',
-    summary: '2 座隔离 Worker 舱同时执行各自独立的 Model Call（累计模型调用 +2），互不污染上下文，显著压缩总耗时。',
+    summary: '2 座隔离 Worker 舱同时执行各自独立的 Model Call（累计模型调用 +2），互不污染上下文，缩短总耗时。',
     narration: '双子代理在隔离上下文并行推理，试错日志不污染主窗口。',
     actor: 'subagent',
     badge: 'SWARM ×2',
@@ -5105,12 +5107,145 @@ export function compareRuns(baselineTrace, candidateTrace) {
     (baseOutcome?.code || null) !== (candOutcome?.code || null) ||
     (baseOutcome?.status || null) !== (candOutcome?.status || null)
 
+  const stepsIdentical = firstDivergenceStep === null && baseSteps.length === candSteps.length
+
+  const changedMetricKeys = metrics.filter((m) => m.delta !== 0).map((m) => m.key)
+  if (outcomeChanged) {
+    changedMetricKeys.push('outcome')
+  }
+  const metricsChanged = changedMetricKeys.length > 0
+
+  const baseCurve = Array.isArray(baselineTrace?.tokenCurve)
+    ? baselineTrace.tokenCurve
+    : baseSteps.map((s) => ({ step: s.index, used: s.contextTokens, budget: s.contextBudget, pct: s.contextPct }))
+  const candCurve = Array.isArray(candidateTrace?.tokenCurve)
+    ? candidateTrace.tokenCurve
+    : candSteps.map((s) => ({ step: s.index, used: s.contextTokens, budget: s.contextBudget, pct: s.contextPct }))
+
+  let curveChanged = baseCurve.length !== candCurve.length
+  if (!curveChanged) {
+    for (let i = 0; i < baseCurve.length; i += 1) {
+      const bPt = baseCurve[i]
+      const cPt = candCurve[i]
+      if (
+        (Number(bPt?.pct) || 0) !== (Number(cPt?.pct) || 0) ||
+        (Number(bPt?.used) || 0) !== (Number(cPt?.used) || 0)
+      ) {
+        curveChanged = true
+        break
+      }
+    }
+  }
+
   return {
     metrics,
     firstDivergenceStep,
     outcomeChanged,
     stepDiff,
+    stepsIdentical,
+    metricsChanged,
+    curveChanged,
+    changedMetricKeys,
   }
+}
+
+const SUMMARY_FAULT_LABELS = {
+  toolTimeout: 'ETIMEDOUT（工具超时）',
+  contextOverflow: 'CTX_SURGE（上下文超限）',
+  verifierReject: 'VERIFIER_FAIL（校验器打回）',
+  schemaError: 'SCHEMA_ERR（Schema 违规）',
+  promptInjection: 'PROMPT_INJ（提示注入）',
+}
+
+const SUMMARY_HITL_LABELS = {
+  pending: '未触发 / 等待审批 (pending)',
+  approved: '批准原命令 (approved)',
+  rejected: '拒绝并安全回退 (rejected)',
+  modified: '修改参数收窄作用域 (modified)',
+}
+
+export function buildTraceSummary(trace, { scenarioMeta, config, hitlDecision } = {}) {
+  const meta = scenarioMeta || trace?.scenarioMeta || { code: 'UNKNOWN', title: '未知场景', prompt: '' }
+  const cfg = normalizeConfig(config || trace?.config || DEFAULT_PLAYGROUND_CONFIG)
+  const decision = hitlDecision ?? trace?.branchInfo?.decision ?? 'pending'
+  const tier = getTier(cfg.modelTier)
+  const policy = getPolicyMeta(cfg.guardrailPolicy)
+  const metrics = trace?.metrics || summarizeRun(trace)
+  const outcome = trace?.outcome || {
+    status: 'unknown',
+    code: 'UNKNOWN',
+    label: '未知结局',
+    reason: '—',
+    remedy: null,
+  }
+  const steps = Array.isArray(trace?.steps) ? trace.steps : []
+
+  const activeFaults = Object.entries(cfg.faults || {})
+    .filter(([, on]) => Boolean(on))
+    .map(([k]) => SUMMARY_FAULT_LABELS[k] || k)
+
+  const compactionText = cfg.autoCompaction
+    ? `开启（阈值 ${Math.round(cfg.compactionThreshold * 100)}%）`
+    : '关闭（FIFO 截断 / 超限中止）'
+
+  const lines = [
+    `# Agent Harness 运行摘要 — ${meta.code || 'TRACE'} · ${meta.title || '未命名场景'}`,
+    '',
+    `> Prompt: ${meta.prompt || '（无）'}`,
+    '',
+    '## 运行配置',
+    '',
+    '| 参数 | 当前值 |',
+    '| --- | --- |',
+    `| 模型档位 (Model Tier) | ${tier.label} / ${tier.zhLabel} (${tier.code}) |`,
+    `| 上下文预算 (Context Budget) | ${formatTokens(cfg.contextBudget)} (${cfg.contextBudget} tok) |`,
+    `| 自动压缩 (Auto-Compaction) | ${compactionText} |`,
+    `| 护栏策略 (Guardrail Policy) | ${policy.label} / ${policy.zhLabel} |`,
+    `| 最大步数 (Max Steps) | ${cfg.maxSteps} |`,
+    `| 工具重试上限 (Tool Retry Limit) | ${cfg.toolRetryLimit} |`,
+    `| 注入故障 (Active Faults) | ${activeFaults.length > 0 ? activeFaults.join('、') : '无'} |`,
+    `| HITL 决策 (HITL Decision) | ${SUMMARY_HITL_LABELS[decision] || String(decision)} |`,
+    '',
+    '## 运行结局',
+    '',
+    `- **结局**：${outcome.label} (\`${outcome.code}\` / \`${outcome.status}\`)`,
+    `- **原因**：${outcome.reason || '—'}`,
+  ]
+
+  if (outcome.remedy) {
+    lines.push(`- **修复建议**：${outcome.remedy}`)
+  }
+
+  lines.push(
+    '',
+    '## 关键指标',
+    '',
+    '| 指标 | 数值 |',
+    '| --- | --- |',
+    `| 执行步数 | ${metrics.totalSteps} 步 |`,
+    `| 模型调用 | ${metrics.modelCalls} 次 |`,
+    `| 工具调用 | ${metrics.toolCalls} 次 |`,
+    `| 峰值上下文 | ${formatTokens(metrics.peakContextTokens)} / ${formatTokens(cfg.contextBudget)} (${metrics.peakContextPct}%) |`,
+    `| 压缩净节省 | ${formatTokens(metrics.compactedSavedTokens)} (${metrics.compactedSavedTokens} tok) |`,
+    `| 重试次数 | ${metrics.retries} 次 |`,
+    `| 累计耗时 | ${metrics.totalDurationMs}ms |`,
+    `| 预估费用 | ${formatCost(metrics.totalCostUsd)} ($${Number(metrics.totalCostUsd || 0).toFixed(5)}) |`,
+    '',
+    '## 执行时间线',
+    ''
+  )
+
+  steps.forEach((s, idx) => {
+    const seq = String(idx + 1).padStart(2, '0')
+    const code = s.stageCode || s.stage || 'STEP'
+    const dur = `${Number(s.durationMs) || 0}ms`
+    const ctxUsed = formatTokens(s.contextTokens)
+    const ctxBudget = formatTokens(s.contextBudget || cfg.contextBudget)
+    const pct = Number(s.contextPct) || 0
+    lines.push(`${seq}. [${code}] ${s.title} — ${dur} | ${ctxUsed}/${ctxBudget} (${pct}%)`)
+  })
+
+  return lines.join('\n')
 }
 
 export function getKnobApplicability(scenarioId, rawConfig) {

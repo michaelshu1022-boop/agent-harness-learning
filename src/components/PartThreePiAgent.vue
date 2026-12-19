@@ -534,7 +534,7 @@ const selectMode = (id) => {
               <div class="inline-badge-row">
                 <span class="epistemic-badge epistemic-badge--source badge-inline">公开资料事实</span>
               </div>
-              <h4 class="table-title">刻意“不做”清单（Design by Subtraction）：精简背后的工程取舍</h4>
+              <h4 class="table-title">刻意「不做」清单（Design by Subtraction）：精简背后的工程取舍</h4>
               <p class="omissions-sub">
                 理解 Pi 的关键不仅在于它做了什么，更在于它明确拒绝把哪些重型能力硬编码进默认内核。
               </p>
@@ -844,7 +844,7 @@ const selectMode = (id) => {
                 <span class="epistemic-badge epistemic-badge--source badge-inline">公开资料事实</span>
                 <span class="pillar-kicker mono">PILLAR B · EXTENSIONS &amp; SELF-EXTENSION</span>
               </div>
-              <h4 class="pillar-heading">扩展机制：四层可插拔生态与“让代理改造自己”</h4>
+              <h4 class="pillar-heading">扩展机制：四层可插拔生态与「让代理改造自己」</h4>
               <p class="pillar-lead">{{ PART3_EXTENSIONS.lead }}</p>
             </div>
             <div class="cite-row">
@@ -1201,6 +1201,7 @@ const selectMode = (id) => {
 .cite-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 

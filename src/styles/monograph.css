@@ -8,7 +8,7 @@
 .monograph-section {
   padding: clamp(3.5rem, 6.5vw, 5.5rem) 0;
   border-top: 1px solid var(--border-subtle);
-  scroll-margin-top: calc(var(--header-height) + 20px);
+  scroll-margin-top: calc(var(--header-height) + 18px);
 }
 
 /* 2. Single-Column Monograph Prose Measure (68ch ~ 36-42 CJK chars/line) */
@@ -57,6 +57,7 @@
   background-color: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
   padding: 0.1em 0.42em;
+  margin: 0 0.08em;
   border-radius: 5px;
   overflow-wrap: anywhere;
 }
@@ -174,10 +175,21 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-card);
+  box-shadow: var(--shadow-subtle);
   padding: 18px 20px;
   margin: 1.85rem 0;
   min-width: 0;
   overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.inline-lab:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card);
+}
+
+.inline-lab:focus-within {
+  border-color: var(--accent-primary-border);
 }
 
 /* 8. Viewport Safety for Figures, Code & Tables */
@@ -302,7 +314,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .code-scroll-mask,
-  .code-scroll-hint {
+  .code-scroll-hint,
+  .inline-lab {
     transition: none;
   }
 }

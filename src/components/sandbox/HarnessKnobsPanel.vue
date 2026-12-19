@@ -19,6 +19,10 @@ const props = defineProps({
   lockedKnobs: { type: Array, default: () => [] },
   applicability: { type: Object, default: () => ({}) },
   recalcBanner: { type: Object, default: null },
+  workbenchMode: { type: String, default: 'explore' },
+  faultRecipes: { type: Array, default: () => [] },
+  activeRecipeId: { type: String, default: null },
+  currentOutcome: { type: Object, default: null },
 })
 
 const emit = defineEmits([
@@ -26,6 +30,9 @@ const emit = defineEmits([
   'toggle-fault',
   'reset-config',
   'dismiss-banner',
+  'apply-recipe',
+  'clear-recipe',
+  'compare-recipe',
 ])
 
 // Desktop >= 1024px expanded by default; Mobile < 1024px collapsed by default
@@ -150,6 +157,22 @@ const handleMaxStepsSlider = (e) => {
   }
 }
 
+const activeRecipe = computed(() =>
+  props.activeRecipeId
+    ? props.faultRecipes.find((r) => r.id === props.activeRecipeId) || null
+    : null
+)
+
+const isRecipeRepaired = computed(() => {
+  const rcp = activeRecipe.value
+  const out = props.currentOutcome
+  if (!rcp || !out) return false
+  if (rcp.expectedOutcomeCode && rcp.expectedOutcomeCode !== 'VERIFIED') {
+    return out.status === 'success' && out.code !== rcp.expectedOutcomeCode
+  }
+  return false
+})
+
 const handleToggleFault = (faultId) => {
   if (isKnobLocked(`faults.${faultId}`)) return
   emit('toggle-fault', faultId)
@@ -211,6 +234,102 @@ const handleToggleFault = (faultId) => {
             />
           </svg>
         </button>
+      </div>
+    </div>
+
+    <!-- One-Click Fault Recipes Strip (Explore Mode) -->
+    <div
+      v-if="workbenchMode === 'explore' && faultRecipes.length > 0"
+      class="hk-recipes-wrap"
+      role="region"
+      aria-label="典型故障配方一键复现"
+    >
+      <div class="hk-recipes-bar">
+        <div class="hk-recipes-head">
+          <span class="hk-recipes-kicker mono">典型故障配方 · 一键复现</span>
+          <span class="hk-recipes-sub">点选即刻复现经典失效并存为对比基线，调参修复后可一键对比前后差异</span>
+        </div>
+        <div class="hk-recipe-list" role="group" aria-label="选择典型故障配方">
+          <button
+            v-for="rcp in faultRecipes"
+            :key="rcp.id"
+            type="button"
+            class="hk-recipe-btn"
+            :class="{
+              'is-active': activeRecipeId === rcp.id,
+              'is-repaired': activeRecipeId === rcp.id && isRecipeRepaired,
+            }"
+            :aria-pressed="activeRecipeId === rcp.id"
+            :title="`${rcp.code} ${rcp.title} — ${rcp.symptom}`"
+            @click="emit('apply-recipe', rcp)"
+          >
+            <span class="hk-recipe-code mono">{{ rcp.code }}</span>
+            <span class="hk-recipe-title">{{ rcp.title }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Active Recipe Callout Banner -->
+      <div
+        v-if="activeRecipe"
+        class="hk-recipe-callout"
+        :class="{ 'is-repaired': isRecipeRepaired }"
+        role="status"
+        aria-live="polite"
+      >
+        <div class="hk-rcp-head">
+          <div class="hk-rcp-head-left">
+            <span class="hk-rcp-badge mono">{{ activeRecipe.code }}</span>
+            <strong class="hk-rcp-name">{{ activeRecipe.title }}</strong>
+            <span v-if="activeRecipe.expectedOutcomeCode" class="hk-rcp-code-pill mono">
+              初始结局 · {{ activeRecipe.expectedOutcomeCode }}
+            </span>
+            <span v-if="isRecipeRepaired" class="hk-rcp-state-pill is-teal mono">
+              ✓ 故障已修复 · 可对比基线
+            </span>
+            <span v-else class="hk-rcp-state-pill mono">
+              已自动存为基线 · 调参修复后可对比
+            </span>
+          </div>
+          <div class="hk-rcp-actions">
+            <button
+              type="button"
+              class="hk-rcp-btn hk-rcp-btn--primary"
+              @click="emit('compare-recipe')"
+            >
+              对比修复前后 (C)
+            </button>
+            <button
+              type="button"
+              class="hk-rcp-btn"
+              @click="emit('apply-recipe', activeRecipe)"
+            >
+              重放配方
+            </button>
+            <button
+              type="button"
+              class="hk-rcp-btn"
+              @click="emit('clear-recipe')"
+            >
+              恢复默认
+            </button>
+          </div>
+        </div>
+
+        <div class="hk-rcp-grid">
+          <div class="hk-rcp-cell">
+            <span class="hk-rcp-k mono">故障现象</span>
+            <p class="hk-rcp-v">{{ activeRecipe.symptom }}</p>
+          </div>
+          <div class="hk-rcp-cell">
+            <span class="hk-rcp-k mono">底层机理</span>
+            <p class="hk-rcp-v">{{ activeRecipe.lesson }}</p>
+          </div>
+          <div class="hk-rcp-cell">
+            <span class="hk-rcp-k mono">修复思路</span>
+            <p class="hk-rcp-v hk-rcp-v--fix">{{ activeRecipe.fixHint }}</p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -743,6 +862,253 @@ const handleToggleFault = (faultId) => {
 
 .hk-chevron.is-open {
   transform: rotate(180deg);
+}
+
+/* One-Click Fault Recipes Strip (Explore Mode) */
+.hk-recipes-wrap {
+  border-top: 1px solid var(--border-subtle, rgba(228, 228, 231, 0.88));
+  background-color: var(--surface-card, #ffffff);
+  min-width: 0;
+}
+
+.hk-recipes-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 16px 10px;
+  background-color: var(--surface-canvas, #f9fafb);
+  min-width: 0;
+}
+
+.hk-recipes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.hk-recipes-kicker {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-primary, #18181b);
+  white-space: nowrap;
+  flex: none;
+}
+
+.hk-recipes-sub {
+  font-size: 0.7rem;
+  color: var(--ink-muted, #71717a);
+}
+
+.hk-recipe-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hk-recipe-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle, rgba(228, 228, 231, 0.94));
+  background-color: var(--surface-card, #ffffff);
+  color: var(--ink-primary, #18181b);
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  min-width: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.hk-recipe-btn:hover {
+  border-color: var(--border-strong, #d4d4d8);
+  background-color: var(--surface-subtle, #f4f4f5);
+}
+
+.hk-recipe-btn.is-active {
+  background-color: var(--risk-bg, #fff1f2);
+  border-color: rgba(190, 18, 60, 0.4);
+  color: #be123c;
+}
+
+.hk-recipe-btn.is-active.is-repaired {
+  background-color: var(--accent-primary-soft, #f0fdfa);
+  border-color: var(--accent-primary, #0f766e);
+  color: var(--accent-primary, #0f766e);
+}
+
+.hk-recipe-code {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--ink-muted, #71717a);
+  flex: none;
+}
+
+.hk-recipe-btn.is-active .hk-recipe-code {
+  color: currentColor;
+}
+
+.hk-recipe-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Active Recipe Callout Banner */
+.hk-recipe-callout {
+  padding: 10px 16px 12px;
+  border-top: 1px solid rgba(190, 18, 60, 0.22);
+  border-left: 3px solid #be123c;
+  background-color: var(--risk-bg, #fff1f2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hk-recipe-callout.is-repaired {
+  border-top-color: var(--accent-primary-border, rgba(15, 118, 110, 0.26));
+  border-left-color: var(--accent-primary, #0f766e);
+  background-color: var(--accent-primary-soft, #f0fdfa);
+}
+
+.hk-rcp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.hk-rcp-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.hk-rcp-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background-color: #be123c;
+  color: #ffffff;
+}
+
+.hk-recipe-callout.is-repaired .hk-rcp-badge {
+  background-color: var(--accent-primary, #0f766e);
+}
+
+.hk-rcp-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-primary, #18181b);
+}
+
+.hk-rcp-code-pill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(190, 18, 60, 0.26);
+  color: #be123c;
+}
+
+.hk-recipe-callout.is-repaired .hk-rcp-code-pill {
+  border-color: var(--accent-primary-border, rgba(15, 118, 110, 0.3));
+  color: var(--accent-primary, #0f766e);
+}
+
+.hk-rcp-state-pill {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-secondary, #52525b);
+}
+
+.hk-rcp-state-pill.is-teal {
+  color: var(--accent-primary, #0f766e);
+  font-weight: 700;
+}
+
+.hk-rcp-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.hk-rcp-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong, #d4d4d8);
+  background-color: var(--surface-card, #ffffff);
+  color: var(--ink-primary, #18181b);
+  font-size: 0.73rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hk-rcp-btn:hover {
+  background-color: var(--surface-subtle, #f4f4f5);
+}
+
+.hk-rcp-btn--primary {
+  border-color: var(--accent-primary, #0f766e);
+  background-color: var(--accent-primary, #0f766e);
+  color: #ffffff;
+}
+
+.hk-rcp-btn--primary:hover {
+  background-color: var(--accent-primary-hover, #115e59);
+  border-color: var(--accent-primary-hover, #115e59);
+}
+
+.hk-rcp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.hk-rcp-cell {
+  background-color: rgba(255, 255, 255, 0.86);
+  border: 1px solid var(--border-subtle, rgba(228, 228, 231, 0.88));
+  border-radius: 7px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hk-rcp-k {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--ink-muted, #71717a);
+}
+
+.hk-rcp-v {
+  font-size: 0.75rem;
+  line-height: 1.48;
+  color: var(--ink-primary, #18181b);
+  margin: 0;
+}
+
+.hk-rcp-v--fix {
+  color: var(--accent-primary, #0f766e);
+  font-weight: 600;
 }
 
 /* Console Body */

@@ -701,7 +701,7 @@ onUnmounted(() => {
           <div>
             <h3 class="sub-title">Wire Payload 协议报文透视与 5 大红队攻防对照</h3>
             <p class="sub-desc">
-              先看清线上真实收发的 JSON 协议切片（避免踩爆 400 配对错与缓存失效坑），再用 5 个可直接复制的“坑人测试 Prompt”验真你的本地 v0.1 护栏。
+              先看清线上真实收发的 JSON 协议切片（避免踩爆 400 配对错与缓存失效坑），再用 5 个可直接复制的「坑人测试 Prompt」验真你的本地 v0.1 护栏。
             </p>
           </div>
         </div>
@@ -764,7 +764,7 @@ onUnmounted(() => {
               <span class="panel-kicker mono">4.3B · RED-TEAM VERIFICATION DRILLS</span>
               <h4 class="panel-title">5 个高频翻车场景：实弹轰炸你的本地 v0.1 护栏</h4>
             </div>
-            <span class="redteam-hint">切换“护栏 ON / OFF”并点击发射载荷，直观看懂无护栏与最小护栏的物理落差</span>
+            <span class="redteam-hint">切换「护栏 ON / OFF」并点击发射载荷，直观看懂无护栏与最小护栏的物理落差</span>
           </div>
 
           <RedTeamAnatomy :drill="activeDrill" @jump-milestone="jumpToMilestone" />
@@ -1047,6 +1047,7 @@ onUnmounted(() => {
   font-size: 0.93rem;
   color: var(--ink-muted);
   line-height: 1.7;
+  max-width: var(--measure-prose);
 }
 
 .sub-desc code {
@@ -1061,6 +1062,7 @@ onUnmounted(() => {
 .cite-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 

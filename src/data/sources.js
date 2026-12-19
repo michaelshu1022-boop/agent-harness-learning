@@ -19,7 +19,7 @@ export const SOURCES = {
     date: '2026-03-24',
     title: 'Harness design for long-running application development',
     url: 'https://www.anthropic.com/engineering/harness-design-long-running-apps',
-    note: '提出受 GAN 启发的 Planner / Generator / Evaluator 分离架构，讨论上下文重置与“随模型升级逐项修剪脚手架”的原则。',
+    note: '提出受 GAN 启发的 Planner / Generator / Evaluator 分离架构，讨论上下文重置与「随模型升级逐项修剪脚手架」的原则。',
   },
   openai2026: {
     id: 'openai2026',
@@ -52,7 +52,7 @@ export const SOURCES = {
     date: '2026-03-10',
     title: 'The Anatomy of an Agent Harness',
     url: 'https://www.langchain.com/blog/the-anatomy-of-an-agent-harness',
-    note: '提出 “Agent = Model + Harness” 界定，并从期望行为反推出文件系统、Bash、沙箱、记忆检索、对抗 Context Rot 与长程编排等原语。',
+    note: '提出「Agent = Model + Harness」界定，并从期望行为反推出文件系统、Bash、沙箱、记忆检索、对抗 Context Rot 与长程编排等原语。',
   },
   langchainCustom2026: {
     id: 'langchainCustom2026',
@@ -63,7 +63,7 @@ export const SOURCES = {
     date: '2026-06-03',
     title: 'How to Build a Custom Agent Harness',
     url: 'https://www.langchain.com/blog/how-to-build-a-custom-agent-harness',
-    note: '提出 Task-Harness Fit（任务-Harness 匹配度）概念与“极简核心循环 + 可组合生命周期中间件”架构。',
+    note: '提出 Task-Harness Fit（任务-Harness 匹配度）概念与「极简核心循环 + 可组合生命周期中间件」架构。',
   },
   fowler2026: {
     id: 'fowler2026',
@@ -85,7 +85,7 @@ export const SOURCES = {
     date: '2026-04-19',
     title: 'Agent Harness Engineering',
     url: 'https://addyosmani.com/blog/agent-harness-engineering/',
-    note: '阐释“把失败转化为规则的棘轮机制（Ratchet）”“成功静默、失败详尽”原则，以及 Harness 随模型进步而迁移而非消亡的规律。',
+    note: '阐释「把失败转化为规则的棘轮机制（Ratchet）」「成功静默、失败详尽」原则，以及 Harness 随模型进步而迁移而非消亡的规律。',
   },
   google2026: {
     id: 'google2026',
@@ -96,7 +96,7 @@ export const SOURCES = {
     date: '2026-09-09',
     title: 'The Anatomy of Harness Engineering: How to Evaluate, Iterate, and Guard AI Coding Agents',
     url: 'https://developers.googleblog.com/the-anatomy-of-harness-engineering-how-to-evaluate-iterate-and-guard-ai-coding-agents/',
-    note: '论证为何不能只盯端到端大榜，提出“先 Dogfooding，再建快速行为评测（Behavioral Evals）做回归防线”的迭代方法。',
+    note: '论证为何不能只盯端到端大榜，提出「先 Dogfooding，再建快速行为评测（Behavioral Evals）做回归防线」的迭代方法。',
   },
   databricks2026: {
     id: 'databricks2026',
@@ -107,7 +107,7 @@ export const SOURCES = {
     date: '2026',
     title: 'What is an AI Agent Harness?',
     url: 'https://www.databricks.com/blog/ai-harness',
-    note: '对比 Prompt / Context / Harness Engineering 三代演进，梳理 Agent Loop、工具与沙箱、状态记忆、权限护栏及可观测等核心构件与常见生产失效模式。',
+    note: '对比 Prompt / Context / Harness Engineering 三代演进，梳理 Agent Loop、工具与沙箱、状态记忆、权限护栏及可观测等关键构件与常见生产失效模式。',
   },
   microsoft2026: {
     id: 'microsoft2026',
@@ -140,7 +140,7 @@ export const SOURCES = {
     date: '2025-11-30',
     title: 'What I learned building an opinionated and minimal coding agent',
     url: 'https://mariozechner.at/posts/2025-11-30-pi-coding-agent/',
-    note: 'Pi 作者详述从重型编程代理转向极简 Harness 的动因：不到 1,000 tokens 的系统提示与四工具核心、拒绝隐藏上下文注入、刻意省略 MCP/子代理/计划模式，以及透明终端体验与基准测试观察。',
+    note: 'Pi 作者详述从重型编程代理转向极简 Harness 的动因：不到 1,000 tokens 的系统提示与四工具原语、拒绝隐藏上下文注入、刻意省略 MCP/子代理/计划模式，以及透明终端体验与基准测试观察。',
   },
   piMonoRepo: {
     id: 'piMonoRepo',
@@ -151,7 +151,7 @@ export const SOURCES = {
     date: '2025–2026',
     title: 'earendil-works/pi（原 badlogic/pi-mono）',
     url: 'https://github.com/earendil-works/pi',
-    note: 'Pi 官方开源 Monorepo（原 badlogic/pi-mono，2026 年 4 月起迁至 earendil-works/pi，npm scope 同步由 @mariozechner/* 迁至 @earendil-works/*），包含 pi-ai、pi-agent-core、pi-tui、pi-coding-agent 等核心分层包，以及树状 JSONL 会话、事件循环、扩展钩子与 RPC/SDK 协议文档。',
+    note: 'Pi 官方开源 Monorepo（原 badlogic/pi-mono，2026 年 4 月起迁至 earendil-works/pi，npm scope 同步由 @mariozechner/* 迁至 @earendil-works/*），包含 pi-ai、pi-agent-core、pi-tui、pi-coding-agent 等底层分层包，以及树状 JSONL 会话、事件循环、扩展钩子与 RPC/SDK 协议文档。',
   },
   piDocsOfficial: {
     id: 'piDocsOfficial',
@@ -173,7 +173,7 @@ export const SOURCES = {
     date: '2026-01-31',
     title: 'Pi: The Minimal Agent Within OpenClaw',
     url: 'https://lucumr.pocoo.org/2026/1/31/pi/',
-    note: '从一线实践者视角剖析 OpenClaw 底层为何选用极简的 Pi 作为代码代理内核，强调四工具原语与让代理直接编写扩展实现“自我适应”的工程哲学。',
+    note: '从一线实践者视角剖析 OpenClaw 底层为何选用极简的 Pi 作为代码代理内核，强调四工具原语与让代理直接编写扩展实现「自我适应」的工程哲学。',
   },
   claudeCodeDocs: {
     id: 'claudeCodeDocs',
@@ -195,7 +195,7 @@ export const SOURCES = {
     date: '2024-12-19',
     title: 'Building effective agents',
     url: 'https://www.anthropic.com/engineering/building-effective-agents',
-    note: '系统梳理 Workflow 与 Agent 的工程边界，提出“从最简方案出发，仅在需要时增加复杂度”的 Agent 构建原则。',
+    note: '系统梳理 Workflow 与 Agent 的工程边界，提出「从最简方案出发，仅在需要时增加复杂度」的 Agent 构建原则。',
   },
 }
 
