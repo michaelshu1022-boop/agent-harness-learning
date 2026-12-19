@@ -1,8 +1,8 @@
 export const PART4_META = {
-  eyebrow: 'PART 04 · 动手实战工坊',
-  title: '04 · 动手打造你的最小 Agent Harness',
+  eyebrow: 'PART 04 · 最小内核实战',
+  title: '04 · 从零实现最小 Agent Harness',
   lead:
-    '补齐“看懂原理 → 亲手写出并验真 v0.1”的临门一脚：先按真实场景做架构减法，再逐块拆解 224 行零框架 TypeScript 最小内核，对照真实协议报文与 5 项红队攻防，最后一键导出可直接开工的 HARNESS_SPEC.md。',
+    '真正落地一个能跑起来的 v0.1 Harness 不需要重框架，只需要约 220 行控制循环与硬边界。先按目标场景做架构减法，再逐块走读零框架 TypeScript 最小内核、对照 5 项红队攻防，最后导出可直接开工的 HARNESS_SPEC.md。',
   epistemicBadge: '零框架 TypeScript 实战参考',
   scopeNotice:
     '以下目录结构、224 行零框架内核、预算初始值与红队剧本均为面向本地起盘的综合工程参考，方法论依据关联全站一手公开资料。',
@@ -90,7 +90,7 @@ export const PART4_SCENARIOS = [
     tagline: '跨仓库/文档检索、交叉核验并输出带引用结论',
     archetype: '极简只读检索 + 渐进披露',
     summary:
-      '核心矛盾是“海量私有文档 vs 有限窗口注意力”：天然无需写文件与危险命令，重点在于只读安全边界、按需深读与引用核验。',
+      '主要矛盾是「海量私有文档 vs 有限窗口注意力」：天然无需写文件与危险命令，重点在于只读安全边界、按需深读与引用核验。',
     tools: ['read', 'search_grep', 'list_files'],
     v01Enable: [
       { name: '纯只读工具集（无 write / bash）', detail: '从工具供给层彻底消除误改文件与命令注入风险，最小攻击面。' },
@@ -423,14 +423,14 @@ export const KERNEL_MILESTONES = [
   {
     id: 'm1',
     code: 'M1',
-    label: '核心循环',
+    label: '主循环',
     rangeLabel: 'L01–L71',
     startLine: 1,
     endLine: 71,
     steps: ['STEP 01 输入接入', 'STEP 02 上下文组装', 'STEP 03 模型调用', 'STEP 06 循环判断'],
     headline: '稳定前缀缓存 + 预算主循环 + 双分支路由',
     summary:
-      '对应 Part 02 Stage 01 最小核心闭环：固定 SYSTEM_PROMPT 前缀并标注 cache_control 提升缓存命中率；每轮拿到模型响应后严格按 tool_use 与 end_turn 双分支分流，并内置 maxSteps 硬止损。',
+      '对应 Part 02 Stage 01 最小执行闭环：固定 SYSTEM_PROMPT 前缀并标注 cache_control 提升缓存命中率；每轮拿到模型响应后严格按 tool_use 与 end_turn 双分支分流，并内置 maxSteps 硬止损。',
     highlights: [
       'L36–L37：把不变的系统指令放在最前方并加缓存标记，避免每轮重复计费与前缀失效。',
       'L52–L62：每个 tool_use 块必须严格配对返回同 id 的 tool_result，否则下一轮 API 会直接报协议错误。',

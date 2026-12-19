@@ -42,11 +42,11 @@ const selectLayer = async (id) => {
           </h1>
 
           <p class="hero-lead hero-anim">
-            同一个大模型，在聊天框里只能“给你提建议”，装上 <strong>Agent Harness</strong> 后就能自己读代码、跑命令、看报错、反复改到测试通过——Harness 就是包裹在模型之外、让它安全干活的运行时与控制外骨骼。
+            同一个大模型，在聊天框里只能提建议；装上 <strong>Agent Harness</strong> 后，它才能读代码、跑命令、看报错、反复修到测试通过——Harness 就是包裹在模型之外、约束它安全干活的运行时与控制外骨骼。
           </p>
 
           <p class="hero-scope hero-anim">
-            本指南串联“从懂原理到亲手做出”的完整闭环：先建立概念直觉并附一手来源核验，再以动态消息栈拆解<strong>7 步执行闭环</strong>，梳理区分 <strong>MVP 与生产进阶</strong> 的设计路线，解剖极简派标杆 <strong>Pi Agent</strong>，最后通过场景裁剪、约 <strong>220 行零框架 TypeScript 最小内核</strong>、红队攻防对照与 <code>HARNESS_SPEC.md</code> 导出一站式开工。
+            这本指南回答一个工程问题：为什么同一个模型在有 Harness 约束时能稳定交付复杂任务，缺了它却容易跑偏、耗尽上下文或执行危险命令？你会从 7 步执行协议与可动手调参、注入故障并闯关的交互沙盒入手，一路拆解六阶段落地路线、Pi Agent 极简架构与约 220 行可运行的 TypeScript 最小内核。
           </p>
 
           <!-- Single Primary CTA -->
@@ -60,7 +60,7 @@ const selectLayer = async (id) => {
             <div class="toc-grid">
               <a href="#part-1" class="toc-link">
                 <span class="toc-code mono">01</span>
-                <span class="toc-label">核心认知与来源对照</span>
+                <span class="toc-label">概念边界与一手实证</span>
               </a>
               <a href="#execution-flow" class="toc-link">
                 <span class="toc-code mono">FLOW</span>
@@ -68,7 +68,7 @@ const selectLayer = async (id) => {
               </a>
               <a href="#playground" class="toc-link">
                 <span class="toc-code mono">PLAY</span>
-                <span class="toc-label">交互沙盒与模型调用可视化</span>
+                <span class="toc-label">可动手调参的交互沙盒</span>
               </a>
               <a href="#part-2" class="toc-link">
                 <span class="toc-code mono">02</span>
@@ -76,11 +76,11 @@ const selectLayer = async (id) => {
               </a>
               <a href="#part-3" class="toc-link">
                 <span class="toc-code mono">03</span>
-                <span class="toc-label">彻底吃透 Pi Agent</span>
+                <span class="toc-label">Pi Agent 极简架构剖析</span>
               </a>
               <a href="#part-4" class="toc-link toc-link--capstone">
                 <span class="toc-code mono">04</span>
-                <span class="toc-label">动手打造最小 Harness</span>
+                <span class="toc-label">从零实现最小 Harness</span>
               </a>
             </div>
           </nav>
@@ -91,7 +91,7 @@ const selectLayer = async (id) => {
           <div class="equation-block">
             <div class="plate-caption-row">
               <span class="equation-label mono">FIG 0.1 · CORE IDENTITY</span>
-              <span class="equation-note">核心组成公式</span>
+              <span class="equation-note">基本组成公式</span>
             </div>
             <div class="equation-row">
               <span class="eq-term eq-agent">Agent</span>

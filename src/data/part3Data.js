@@ -1,9 +1,9 @@
 export const PART3_META = {
   eyebrow: 'PART 03 · 标杆案例深剖',
-  title: '03 · 彻底吃透 Pi Agent —— 极简、透明、可自扩展的 Agent Harness',
+  title: '03 · Pi Agent 极简架构剖析 —— 透明、克制、可自扩展的 Agent Harness',
   lead:
-    '以 Mario Zechner 开源的 Pi Agent（原 badlogic/pi-mono，2026 年 4 月迁至 earendil-works/pi，npm scope 同步迁至 @earendil-works/*）为解剖样本：看一个把系统提示与默认工具压缩到极致的“极简派”Harness，如何通过四层解耦架构、树状会话与热重载扩展演进出完整生产力。',
-  motto: '核心哲学：“改变 Harness 去适应你的工作流，而不是被迫改变工作流去适应一个黑盒产品。”',
+    '把默认系统提示词与工具声明压到不足 1,000 tokens 之后，一个编码代理还能跑多远？这一章以 Mario Zechner 开源的 Pi Agent（原 badlogic/pi-mono，2026 年 4 月迁至 earendil-works/pi，npm scope 同步迁至 @earendil-works/*）为样本，拆解它如何靠四层解耦、树状会话与热重载扩展补足完整工程能力。',
+  motto: '设计信条：「改变 Harness 去适应你的工作流，而不是被迫改变工作流去适应一个黑盒产品。」',
   scopeNotice: '聚焦四层架构边界、7 步链路映射与工程取舍，关键节点配 6–15 行结构与协议切片辅助拆解。',
 }
 
@@ -35,7 +35,7 @@ export const PART3_POSITIONING = {
         '屏蔽 Anthropic、OpenAI、Google、DeepSeek、OpenRouter 及本地运行时（含 Ollama 等 OpenAI 兼容本地端点）等多类模型接口与流式协议差异，向上提供一致的消息结构、工具调用事件流、鉴权管理与 Token / 费用计量能力。',
       mechanisms: [
         '统一流式事件协议：把不同厂商五花八门的增量文本、思考片段与工具调用块标准化为同一套事件流，让上层循环不必关心底层是哪家模型。',
-        '会话中途无缝切模型：因为消息与工具调用历史都以厂商无关的统一表示保存，开发者可以在同一段对话中途切换不同模型继续推理，而不丢失上下文。',
+        '会话中途平滑切模型：因为消息与工具调用历史都以厂商无关的统一表示保存，开发者可以在同一段对话中途切换不同模型继续推理，而不丢失上下文。',
         '显式计量与可观测性：同步汇总输入/输出 Token、缓存命中与估算费用，为上层状态栏与成本审计提供直接依据。',
       ],
       boundaryNote:
@@ -50,7 +50,7 @@ export const PART3_POSITIONING = {
       position: '第二层 · 面向状态机与循环调度',
       dependsOn: '依赖 pi-ai',
       summary:
-        '实现与具体产品形态无关的核心 Agent Loop：维护会话消息状态、调度模型推理与工具执行、发射细粒度生命周期事件，并通过 Steering 与 Follow-up 双队列接管运行中的人类干预。',
+        '实现与具体产品形态无关的通用 Agent Loop：维护会话消息状态、调度模型推理与工具执行、发射细粒度生命周期事件，并通过 Steering 与 Follow-up 双队列接管运行中的人类干预。',
       mechanisms: [
         '事件驱动的异步循环：围绕 agent_start → turn_start → message_update → tool_execution_start/end → turn_end → agent_end 依次派发事件，任何界面或脚本只需订阅事件即可观测全过程。',
         'Steering（中途转向）队列：当代理正在执行工具时，如果人类发现方向跑偏，可实时插队纠偏；现行内核（commit 208a2cc / issue #2330 重构后）会等待当前轮次工具批次全部执行完毕，在下一轮模型推理前安全注入该指令（注：早期版本曾在单工具结束后中断并跳过同批剩余工具，现行已统一改为等待批次完成后注入）。',
@@ -86,7 +86,7 @@ export const PART3_POSITIONING = {
       position: '应用层 · 面向开发者与宿主集成',
       dependsOn: '编排整合 pi-ai + pi-agent-core + pi-tui',
       summary:
-        '把底层三块积木装配成开箱即用的编程代理（pi）：注入极短系统提示词、挂载 4 个核心工具、管理本地 JSONL 树状会话、加载扩展/技能/主题/包，并对外暴露四种运行模式。',
+        '把底层三块积木装配成开箱即用的编程代理（pi）：注入极短系统提示词、挂载 4 个基础工具、管理本地 JSONL 树状会话、加载扩展/技能/主题/包，并对外暴露四种运行模式。',
       mechanisms: [
         '会话与上下文装配器：读取层级项目上下文（AGENTS.md，亦兼容 CLAUDE.md）、系统提示词追加文件（APPEND_SYSTEM.md）或完全替换文件（SYSTEM.md），沿树状会话路径回溯当前分支消息，并与压缩策略协同控制窗口水位。',
         '扩展宿主与热重载机制：自动发现全局与项目级扩展目录，暴露工具拦截、上下文改写、自定义压缩、自定义斜杠命令与 UI 挂载点，支持会话内即时 /reload。',
@@ -140,7 +140,7 @@ export const PART3_MINIMAL_CORE = {
     metric: '< 1,000 tokens',
     label: '系统提示词 + 默认 4 工具定义合计体量',
     summary:
-      '根据公开资料，Pi 将默认系统提示词与核心工具声明压到不足 1,000 tokens。它只交代最基础的角色定位、工作目录、4 个工具的清晰契约与“先读后改、善用终端工具”的极简纪律，不在用户背后偷偷塞入动辄数千 Token 的隐式系统提醒或频繁变更的内部工作流指令。',
+      '根据公开资料，Pi 将默认系统提示词与工具声明压到不足 1,000 tokens。它只交代最基础的角色定位、工作目录、4 个工具的清晰契约与「先读后改、善用终端工具」的简洁纪律，不在用户背后偷偷塞入动辄数千 Token 的隐式系统提醒或频繁变更的内部工作流指令。',
     overrideNote:
       '项目与个人规范完全显式化，三个定制文件分工明确：AGENTS.md（按目录层级加载项目上下文，亦兼容 CLAUDE.md）、APPEND_SYSTEM.md（在默认系统提示词末尾追加自定义指令）与 SYSTEM.md（完全替换默认系统提示词）——做到“上下文里有什么，人一眼全知道”。',
     sourceIds: ['marioPi2025', 'piDocsOfficial', 'ronacherPi2026'],
@@ -152,7 +152,7 @@ export const PART3_MINIMAL_CORE = {
     lines: [
       { kind: 'comment', text: '# 01 · 极简角色定位（~60 tokens）' },
       { kind: 'code', text: 'You are an expert coding assistant operating inside pi, a coding agent harness.' },
-      { kind: 'comment', text: '# 02 · 仅 4 个默认核心工具签名（~450 tokens）' },
+      { kind: 'comment', text: '# 02 · 仅 4 个默认基础工具签名（~450 tokens）' },
       { kind: 'code', text: 'Tools:' },
       { kind: 'code', text: '  - read(path, offset?, limit?)    // 按路径/行范围读取文本或图片' },
       { kind: 'code', text: '  - write(path, content)           // 新建文件或整文件覆写' },
@@ -246,10 +246,10 @@ export const PART3_LIFECYCLE_MAP = [
     generalRole: '按稳定前缀编排系统规则、工具定义、分层知识与历史摘要',
     piLayer: 'pi-coding-agent',
     piDefault:
-      '沿 JSONL 会话树从当前活动节点回溯至根节点，线性重建本分支历史；前方拼接极稳定的超短前缀（< 1,000 tokens 的系统提示词 + 4 个核心工具定义），再按层级附加显式项目文档（AGENTS.md / APPEND_SYSTEM.md 或覆写的 SYSTEM.md）与已激活技能说明。绝不在后台悄悄塞入未声明的隐藏提醒。',
+      '沿 JSONL 会话树从当前活动节点回溯至根节点，线性重建本分支历史；前方拼接极稳定的超短前缀（< 1,000 tokens 的系统提示词 + 4 个基础工具定义），再按层级附加显式项目文档（AGENTS.md / APPEND_SYSTEM.md 或覆写的 SYSTEM.md）与已激活技能说明。绝不在后台悄悄塞入未声明的隐藏提醒。',
     piTradeoff:
       '超短且稳定的固定前缀天然极利于 Prompt Caching 命中，且避免 Context Rot 提前发生；若历史逼近窗口水位，支持触发内建或自定义压缩（Compaction）生成阶段摘要，同时原分支节点仍完整保留在树中可随时回溯。',
-    governanceStatus: 'Pi 核心强项 · 极致透明与高缓存友好',
+    governanceStatus: 'Pi 显著强项 · 高度透明与高缓存友好',
     sourceIds: ['marioPi2025', 'piMonoRepo', 'piDocsOfficial'],
   },
   {
@@ -260,8 +260,8 @@ export const PART3_LIFECYCLE_MAP = [
     piDefault:
       '由 pi-ai 统一将标准载荷转换并发送至目标厂商 API，实时接收流式文本、推理片段与工具调用意图，转换为统一的 message_start / message_update / message_end 事件，同步交给 pi-tui（或 JSON/RPC 输出流）即时呈现。',
     piTradeoff:
-      '核心优势是厂商中立与中途换脑：例如先用推理强的模型定位架构问题，中途通过 /model 切换到更快更省的模型执行机械修改，整个会话历史由 pi-ai 自动完成跨厂商格式转换。',
-    governanceStatus: 'Pi 核心强项 · 厂商无关与无缝切换',
+      '主要优势是厂商中立与中途换脑：例如先用推理强的模型定位架构问题，中途通过 /model 切换到更快更省的模型执行机械修改，整个会话历史由 pi-ai 自动完成跨厂商格式转换。',
+    governanceStatus: 'Pi 显著强项 · 厂商无关与平滑切换',
     sourceIds: ['marioPi2025', 'piMonoRepo', 'piDocsOfficial'],
   },
   {
@@ -294,7 +294,7 @@ export const PART3_LIFECYCLE_MAP = [
     generalRole: '预算与死循环检测、压缩决策、退出前完成度终检并路由回跳或放行',
     piLayer: 'pi-agent-core',
     piDefault:
-      '当前轮次的工具调用批次全部执行完毕后，核心循环立即检查 Steering 队列：若人类中途插话纠偏，则安全注入该转向指令并立刻回跳 Step 02 进入下一轮推理（注：早期版本曾在单工具结束后中断并跳过同批剩余工具，现行 commit 208a2cc 重构后已统一改为等待本批次工具完成后再注入）。若无插话且本轮仍有工具结果待消化，继续下一轮推理；当模型输出 end_turn 准备停步时，再检查 Follow-up 队列是否有顺延排队任务。',
+      '当前轮次的工具调用批次全部执行完毕后，主循环立即检查 Steering 队列：若人类中途插话纠偏，则安全注入该转向指令并立刻回跳 Step 02 进入下一轮推理（注：早期版本曾在单工具结束后中断并跳过同批剩余工具，现行 commit 208a2cc 重构后已统一改为等待本批次工具完成后再注入）。若无插话且本轮仍有工具结果待消化，继续下一轮推理；当模型输出 end_turn 准备停步时，再检查 Follow-up 队列是否有顺延排队任务。',
     piTradeoff:
       '与强治理 Harness 不同，Pi 默认不内置“自动拦截 end_turn 并强制打回重测”的隐式终检，因为交互场景下人类就在终端前实时把关；但在无人值守自动化场景中，可通过扩展挂钩在结束前强制验收测试结果。',
     governanceStatus: '强实时人机 Steering · 自动终检交由扩展',
@@ -427,7 +427,7 @@ export const PART3_TREE_SESSIONS = {
 
 export const PART3_EXTENSIONS = {
   lead:
-    'Pi 不追求把所有人的工作流塞进核心仓库，而是把生命周期事件、工具注册表、上下文组装器和 TUI 交互原语全部向 TypeScript 扩展开放——甚至允许你让 Pi 自己编写扩展并热重载。',
+    'Pi 不追求把所有人的工作流塞进主仓库，而是把生命周期事件、工具注册表、上下文组装器和 TUI 交互原语全部向 TypeScript 扩展开放——甚至允许你让 Pi 自己编写扩展并热重载。',
   layers: [
     {
       num: '01',
@@ -445,7 +445,7 @@ export const PART3_EXTENSIONS = {
       capabilities:
         'Skills 封装特定领域的分步规程，按需加载避免首轮上下文膨胀；Prompt Templates 把高频提示词固化为 /name 快捷展开指令，统一团队提问规范。',
       selfModHighlight:
-        '将“稳定纪律”与“偶发任务模板”分离，保持核心系统提示词长期精简不腐化。',
+        '将「稳定纪律」与「偶发任务模板」分离，保持基础系统提示词长期精简不腐化。',
     },
     {
       num: '03',
@@ -461,7 +461,7 @@ export const PART3_EXTENSIONS = {
       name: 'Pi Packages（跨项目分发与组合包）',
       location: '通过 npm 或 Git 仓库统一安装管理',
       capabilities:
-        '把一套经过验证的 Extensions、Skills、Prompt Templates 与 Themes 打包为独立可分享的 Pi Package，团队一键同步，无需修改 Pi 核心源码。',
+        '把一套经过验证的 Extensions、Skills、Prompt Templates 与 Themes 打包为独立可分享的 Pi Package，团队一键同步，无需修改 Pi 底层源码。',
       selfModHighlight:
         '形成“极简稳定内核 + 活跃社区与团队私有包”的生态分工，彻底告别等官方排期加功能。',
     },
@@ -471,7 +471,7 @@ export const PART3_EXTENSIONS = {
 
 export const PART3_MODES_SECTION = {
   lead:
-    '得益于循环内核与终端视图的彻底解耦，Pi 可以在不重写核心逻辑的前提下，以四种不同边界运行在交互终端、CI 管道、跨语言外部界面与进程内服务中。',
+    '得益于循环内核与终端视图的彻底解耦，Pi 可以在不重写主循环的前提下，以四种不同边界运行在交互终端、CI 管道、跨语言外部界面与进程内服务中。',
   sourceIds: ['piDocsOfficial', 'piMonoRepo'],
 }
 
@@ -541,7 +541,7 @@ export const PART3_MODES = [
 // 3.5 Comparison: Minimalist Pi vs Full-Featured Harnesses (Claude Code / LangChain DeepAgents)
 export const PART3_COMPARISON = {
   lead:
-    '理解 Pi 的最好方式，是把它放回整个 Agent Harness 光谱里对照：一端是以 Pi 为代表的「极简原语派」，中间是以 LangChain DeepAgents 为代表的「可组合中间件框架派」，另一端是以 Claude Code 为代表的「开箱全功能产品派」。三者没有绝对高低，核心差异在于把复杂度放在“内核默认”还是“按需装配”。',
+    '理解 Pi 的最好方式，是把它放回整个 Agent Harness 光谱里对照：一端是以 Pi 为代表的「极简原语派」，中间是以 LangChain DeepAgents 为代表的「可组合中间件框架派」，另一端是以 Claude Code 为代表的「开箱全功能产品派」。三者没有绝对高低，根本差异在于把复杂度放在「内核默认」还是「按需装配」。',
   columns: [
     { key: 'dimension', label: '对比维度' },
     { key: 'pi', label: '极简原语派 · Pi Agent' },
@@ -550,10 +550,10 @@ export const PART3_COMPARISON = {
   ],
   rows: [
     {
-      dimension: '核心定位与哲学',
+      dimension: '设计定位与哲学',
       pi: '极简透明的“反框架”内核：只提供最小原语，由开发者通过扩展把 Harness 改造成顺手的形态。',
       claudeCode: '面向研发团队的开箱即用深度集成产品：把主流最佳实践直接沉淀为内置工作流与防线。',
-      deepAgents: '面向工程团队的通用可编程 Harness 框架：通过核心循环加可插拔 Middleware 适配多样业务场景。',
+      deepAgents: '面向工程团队的通用可编程 Harness 框架：通过通用循环加可插拔 Middleware 适配多样业务场景。',
       sourceIds: ['marioPi2025', 'claudeCodeDocs', 'langchainCustom2026'],
     },
     {
@@ -565,7 +565,7 @@ export const PART3_COMPARISON = {
     },
     {
       dimension: '规划 / 子代理 / MCP',
-      pi: '核心默认全部省略（无内置 Plan Mode、Subagents、MCP）；需要时用 CLI 脚本、tmux 或扩展按需引入。',
+      pi: '内置默认全部省略（无内置 Plan Mode、Subagents、MCP）；需要时用 CLI 脚本、tmux 或扩展按需引入。',
       claudeCode: '一等公民原生内置：支持只读 Plan Mode（甚至模型路由）、独立上下文 Subagents 与 .mcp.json 标准化接入。',
       deepAgents: '作为可选能力模块提供：支持任务拆解规划、子代理委托与可插拔工具/协议适配。',
       sourceIds: ['marioPi2025', 'claudeCodeDocs', 'langchainImprove2026'],
@@ -620,6 +620,6 @@ export const PART3_COMPARISON = {
       },
     ],
     closingInsight:
-      '一个值得记住的架构洞察：随着底层模型越来越强，全功能派需要不断做“减法”去修剪过时脚手架，而极简派则在稳定小内核之上按需做“加法”挂载扩展——两条路线最终都会收敛到同一个本质：保持核心循环极简透明，把领域确定性约束放在清晰可插拔的边界层。',
+      '一个值得记住的架构洞察：随着底层模型越来越强，全功能派需要不断做「减法」去修剪过时脚手架，而极简派则在稳定小内核之上按需做「加法」挂载扩展——两条路线最终都会收敛到同一个本质：保持主循环极简透明，把领域确定性约束放在清晰可插拔的边界层。',
   },
 }

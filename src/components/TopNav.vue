@@ -11,12 +11,12 @@ defineProps({
 const mobileMenuOpen = ref(false)
 
 const navItems = [
-  { id: 'part-1', num: '01', label: '核心认知' },
+  { id: 'part-1', num: '01', label: '概念与实证' },
   { id: 'execution-flow', num: 'FLOW', label: '执行链路' },
   { id: 'playground', num: 'PLAY', label: '交互沙盒' },
   { id: 'part-2', num: '02', label: '从零到一' },
-  { id: 'part-3', num: '03', label: 'Pi Agent' },
-  { id: 'part-4', num: '04', label: '动手实战' },
+  { id: 'part-3', num: '03', label: 'Pi 剖析' },
+  { id: 'part-4', num: '04', label: '最小实现' },
   { id: 'sources', num: 'REF', label: '资料来源' },
 ]
 

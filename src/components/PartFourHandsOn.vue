@@ -168,7 +168,7 @@ const generatedSpecMarkdown = computed(() => {
 
 ## 3. 默认工具集与确定性护栏
 - **v0.1 工具集**：${sc.tools.map((t) => `\`${t}\``).join('、')}
-- **场景核心护栏**：${sc.guardrailCore}
+- **场景关键护栏**：${sc.guardrailCore}
 - **边界隔离策略**：${bd.guardrailExtra}
 - **审批与终检策略**：${im.guardrailExtra}
 
@@ -745,7 +745,7 @@ onUnmounted(() => {
               <div class="protocol-equiv">
                 <span class="equiv-kicker mono">PROTOCOL EQUIVALENCE · 厂商字段等价对照</span>
                 <p>
-                  上方参考实现使用 Anthropic Messages 协议（<code>tool_use</code> / <code>tool_use_id</code>）；若切换 OpenAI Chat / Responses 协议，等价对应 <code>tool_calls</code> / <code>tool_call_id</code>，核心“唯一 ID 严格配对”约束完全一致。
+                  上方参考实现使用 Anthropic Messages 协议（<code>tool_use</code> / <code>tool_use_id</code>）；若切换 OpenAI Chat / Responses 协议，等价对应 <code>tool_calls</code> / <code>tool_call_id</code>，「唯一 ID 严格配对」约束完全一致。
                 </p>
               </div>
 

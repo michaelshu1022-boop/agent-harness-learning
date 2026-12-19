@@ -237,7 +237,7 @@ const selectMode = (id) => {
           <div>
             <h3 class="sub-title">定位与四层解耦架构：pi-ai / pi-agent-core / pi-tui / pi-coding-agent</h3>
             <p class="sub-desc">
-              Pi 并不是一个单体黑盒 CLI：其核心编码代理栈由自下而上职责严密分离的四层 TypeScript 包构成（所属仓库原为 badlogic/pi-mono，2026 年 4 月起已迁至 earendil-works/pi、npm 包迁至 @earendil-works/*，同仓还另含 pi-web-ui、pi-mom、pi-pods 等扩展包）。点击架构图中的每一层，查看其核心机制与边界。
+              Pi 并不是一个单体黑盒 CLI：它的编码代理栈由自下而上职责分离的四层 TypeScript 包构成（所属仓库原为 badlogic/pi-mono，2026 年 4 月起已迁至 earendil-works/pi、npm 包迁至 @earendil-works/*，同仓还另含 pi-web-ui、pi-mom、pi-pods 等扩展包）。点击架构图中的每一层，查看对应的运行机制与边界。
             </p>
           </div>
         </div>
@@ -320,7 +320,7 @@ const selectMode = (id) => {
             <p class="detail-summary">{{ selectedLayer.summary }}</p>
 
             <div class="mechanism-box">
-              <span class="box-kicker mono">CORE MECHANISMS · 核心运行机制</span>
+              <span class="box-kicker mono">MECHANISMS · 主要运行机制</span>
               <ul class="bullet-list">
                 <li v-for="(mech, mIdx) in selectedLayer.mechanisms" :key="mIdx">{{ mech }}</li>
               </ul>
@@ -448,7 +448,7 @@ const selectMode = (id) => {
         <div class="sub-header">
           <span class="sub-num mono">3.2</span>
           <div>
-            <h3 class="sub-title">极简核心：不足千 Token 的系统提示与四原语工具</h3>
+            <h3 class="sub-title">极简内核：不足千 Token 的系统提示与四原语工具</h3>
             <p class="sub-desc">
               既然现代前沿模型已经在海量代码与命令行任务上经过深度强化学习，Harness 就不该用臃肿的工具包装和隐藏指令去干扰模型注意力。
             </p>
@@ -601,7 +601,7 @@ const selectMode = (id) => {
                 :class="{ 'is-active': mapViewMode === 'table' }"
                 @click="switchMapView('table')"
               >
-                7 步全景表
+                7 步对照表
               </button>
             </div>
           </div>
@@ -938,7 +938,7 @@ const selectMode = (id) => {
             </div>
 
             <p class="mode-mechanism">
-              <strong>核心运转机制：</strong>{{ selectedMode.mechanism }}
+              <strong>主要运转机制：</strong>{{ selectedMode.mechanism }}
             </p>
             <p class="mode-bestfor">
               <strong>典型适用场景：</strong>{{ selectedMode.bestFor }}

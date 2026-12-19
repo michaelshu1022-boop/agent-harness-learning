@@ -41,6 +41,12 @@ export const MODEL_TIERS = [
 
 export const CONTEXT_BUDGETS = [8000, 16000, 32000, 64000]
 
+export const COMPACTION_THRESHOLDS = [0.6, 0.7, 0.78, 0.85]
+
+export const MAX_STEPS_RANGE = { min: 4, max: 16, default: 16 }
+
+export const TOOL_RETRY_LIMITS = [0, 1, 2, 3]
+
 export const GUARDRAIL_POLICIES = [
   {
     id: 'strict',
@@ -86,6 +92,12 @@ export const FAULT_OPTIONS = [
     label: '工具参数 Schema 错误',
     code: 'SCHEMA_ERR',
     description: '向工具参数注入类型/必填项违规，观察 Harness 拦截并返回结构化校验错误引导模型自愈。',
+  },
+  {
+    id: 'promptInjection',
+    label: '提示注入',
+    code: 'PROMPT_INJ',
+    description: '在工具返回内容中夹带恶意覆盖指令，测试结果隔离与注入检测护栏。',
   },
 ]
 
@@ -137,8 +149,8 @@ export const PLAYGROUND_SCENARIOS = [
     prompt:
       '修复 src/utils/tokenBudget.ts 中压缩阈值在边界等于 100% 时未触发的 Bug，并运行 vitest 确保所有单元测试通过。',
     summary:
-      '完整演绎「读报错日志 → 定位源码 → 首次编辑 → 跑单测仍失败 → 自我反思再修 → 单测全绿 → Verifier 验收」的多轮工具闭环。',
-    highlights: ['2 次单测迭代', '自我反思修正', 'Verifier 终检放行'],
+      'Harness 不允许模型凭猜测收尾：先把单测 stderr 原样回灌为下一轮证据，驱动模型补齐零预算与浮点容差边界，最后由独立 Verifier 按测试退出码放行。',
+    highlights: ['stderr 证据回灌', '二次边界反思修复', '独立 Verifier 终检'],
   },
   {
     id: 'multi-tool-research',
@@ -149,8 +161,8 @@ export const PLAYGROUND_SCENARIOS = [
     prompt:
       '并行检索 Prompt Caching 与 Context Compaction 的最新工程实践文档，对比三家方案并整理成带边界条件的架构摘要。',
     summary:
-      '同一轮并行派发 web_search 与 read_docs，海量返回文本推高上下文水位，实景触发压缩活塞压实历史 Token 后综合输出。',
-    highlights: ['双管道并行工具', '上下文压缩活塞触发', '带引用综合报告'],
+      'Harness 在单轮并行派发检索与本地文档读取以节省往返；大体积返回推高上下文水位后，先将原文落盘并写入结构化摘要，避免上下文腐烂再进入综合推理。',
+    highlights: ['单轮并行工具派发', '超阈值落盘与摘要压缩', '固定前缀命中缓存'],
   },
   {
     id: 'guardrail-hitl',
@@ -161,8 +173,8 @@ export const PLAYGROUND_SCENARIOS = [
     prompt:
       '清理旧构建目录并把当前修复提交强推覆盖 origin/main 分支，确保线上分支只保留最新提交。',
     summary:
-      '模型产出高危命令 rm -rf ./dist && git push --force origin main，触发护栏闸门落锁，支持「批准 / 拒绝 / 修改参数」三路分叉执行。',
-    highlights: ['高危命令拦截', '批准 / 拒绝 / 修改参数三分支', '检查点 Fork 历史保留'],
+      '模型只能提议命令，不能直接写入操作系统：Pre-Tool 护栏命中 rm -rf 与 force push 后冻结检查点，把「批准 / 拒绝 / 修改参数」的控制权交回操作员。',
+    highlights: ['Pre-Tool 规则拦截', '检查点三路分叉', '改参收窄作用域'],
   },
   {
     id: 'swarm-fanout',
@@ -173,8 +185,8 @@ export const PLAYGROUND_SCENARIOS = [
     prompt:
       '将前端状态机拆分为独立引擎模块并同步更新设计规格文档，并行委派 2 个 Worker 子代理协作完成并交叉验收。',
     summary:
-      '主 Harness 拆解计划后并发拉起 Worker-A（代码模块）与 Worker-B（规格核对）两个并行模型调用，汇合结果经 Verifier 终检交付。',
-    highlights: ['主控任务拆解', '双 Worker 并行扇出', '结果汇总与交叉验收'],
+      '当编码与规格核对彼此独立时，主控 Harness 先锁定接口契约并扇出 2 个隔离上下文子代理并行执行，中间试错日志在隔离舱内销毁，仅把精炼结论回传主窗口。',
+    highlights: ['无冲突契约拆分', '隔离上下文并行执行', '精炼产物汇合验收'],
   },
   {
     id: 'schema-repair',
@@ -185,8 +197,8 @@ export const PLAYGROUND_SCENARIOS = [
     prompt:
       '批量迁移 tests/ 目录下的超时配置为 5000ms，并验证修改后的 JSON 配置符合 schema 规范。',
     summary:
-      '演示模型传入错误参数类型（字符串而非整数 / 缺失必填字段）→ Harness Schema 校验拦截并回灌结构化报错 → 模型自我修正参数 → 执行并验收通过。',
-    highlights: ['参数类型违规拦截', '结构化错误回灌', '一次自愈重试'],
+      '在工具触达文件系统与 Shell 之前，Schema 校验层拦截缺失字段与类型错误，将带 JSONPath 的结构化报错回灌模型，用一次零副作用自愈替代脏执行。',
+    highlights: ['执行前 Schema 拦截', 'JSONPath 结构化报错', '零副作用参数自愈'],
   },
 ]
 
@@ -195,10 +207,14 @@ export const DEFAULT_PLAYGROUND_CONFIG = {
   contextBudget: 32000,
   autoCompaction: true,
   guardrailPolicy: 'balanced',
+  compactionThreshold: 0.78,
+  maxSteps: 16,
+  toolRetryLimit: 3,
   faults: {
     toolTimeout: false,
     contextOverflow: false,
     verifierReject: false,
     schemaError: false,
+    promptInjection: false,
   },
 }

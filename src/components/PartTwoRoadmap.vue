@@ -151,7 +151,7 @@ const nextStageLabel = computed(() => {
         <h2 class="section-title">如何从零到一实现自己的 Agent Harness</h2>
         <p class="section-lead">{{ PART2_META.principle }}</p>
         <div class="principle-cites" aria-label="方法论出处">
-          <span class="principle-cites-label">核心依据：</span>
+          <span class="principle-cites-label">主要依据：</span>
           <CiteLink
             v-for="sid in PART2_META.principleSourceIds"
             :key="sid"
@@ -165,7 +165,7 @@ const nextStageLabel = computed(() => {
         <div class="sub-header">
           <span class="sub-num mono">2.1</span>
           <div>
-            <h3 class="sub-title editorial-h3">核心工程支柱：写下第一行循环前必须吃透的三大机制</h3>
+            <h3 class="sub-title editorial-h3">三大工程支柱：写下第一行循环前必须理清的底层机制</h3>
             <p class="sub-desc">
               决定一个 Harness 能否扛住长程任务的，不是堆砌框架抽象，而是上下文压缩、工具 Schema 契约与验证闭环三项底层设计。
             </p>
@@ -213,6 +213,21 @@ const nextStageLabel = computed(() => {
             </div>
           </section>
         </div>
+
+        <!-- How to Validate Your Harness Design in the Sandbox -->
+        <aside class="editorial-callout sandbox-verify-callout" aria-label="如何用沙盒验证你的 Harness 设计">
+          <div class="verify-callout-head">
+            <span class="editorial-kicker mono">HANDS-ON VALIDATION · 沙盒验证指南</span>
+            <h4 class="editorial-h4 verify-callout-title">如何用沙盒验证你的 Harness 设计</h4>
+          </div>
+          <p class="verify-callout-lead">
+            这三项机制之间存在真实的工程取舍，纸面设计往往在边界条件下失效：调低<strong>压缩触发阈值（Compaction Threshold）</strong>能守住上下文气缸（Context Window）水位，但会增加摘要步数与费用；调高<strong>最大步数（Max Steps）</strong>与<strong>工具重试上限（Tool Retry Limit）</strong>能提升容错率，却会放大失控时的成本敞口；收紧<strong>护栏严格度（Guardrail Policy）</strong>能挡住高危命令与提示注入，但也会引入更多人工审批节点。
+          </p>
+          <p class="verify-callout-cta-row">
+            <span>带着这些取舍回到交互沙盒：在自由探索模式设为基线对比参数变化，或在挑战模式逐一攻克 CH-01 至 CH-05 故障剧本。</span>
+            <a href="#playground" class="verify-jump-link mono">前往交互沙盒挑战模式 →</a>
+          </p>
+        </aside>
       </article>
 
       <!-- 2.2 Six-Stage Progressive Roadmap & Interactive Acceptance Checklist -->
@@ -286,7 +301,7 @@ const nextStageLabel = computed(() => {
                 :class="{ 'is-active': viewMode === 'all' }"
                 @click="switchMode('all')"
               >
-                全景展开（{{ filteredStages.length }}）
+                全部展开（{{ filteredStages.length }}）
               </button>
             </div>
           </div>
@@ -436,7 +451,7 @@ const nextStageLabel = computed(() => {
                 </div>
 
                 <!-- Stage 01 Minimal Core Loop Pseudocode Figure -->
-                <div v-if="stage.pseudocode" class="pseudocode-block" aria-label="最小 Agent Loop 核心伪代码骨架">
+                <div v-if="stage.pseudocode" class="pseudocode-block" aria-label="最小 Agent Loop 主循环伪代码骨架">
                   <div class="pseudo-head">
                     <span class="pseudo-badge mono">{{ stage.pseudocode.badge }}</span>
                     <h4 class="pseudo-title">{{ stage.pseudocode.title }}</h4>
@@ -548,9 +563,9 @@ const nextStageLabel = computed(() => {
               <thead>
                 <tr>
                   <th>阶段与分层</th>
-                  <th>核心目标</th>
+                  <th>阶段目标</th>
                   <th>关键模块</th>
-                  <th>核心验收抓手</th>
+                  <th>验收抓手</th>
                 </tr>
               </thead>
               <tbody>
@@ -1634,5 +1649,62 @@ const nextStageLabel = computed(() => {
   .stage-footer-nav {
     flex-wrap: wrap;
   }
+}
+
+.sandbox-verify-callout {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.verify-callout-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.verify-callout-title {
+  margin: 0;
+}
+
+.verify-callout-lead {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.78;
+  color: var(--ink-secondary);
+}
+
+.verify-callout-lead strong {
+  color: var(--ink-primary);
+}
+
+.verify-callout-cta-row {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}
+
+.verify-jump-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 6px 13px;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.verify-jump-link:hover {
+  background-color: var(--accent-primary-hover);
+  color: #ffffff;
 }
 </style>

@@ -18,6 +18,9 @@ const props = defineProps({
   speedMultiplier: { type: Number, default: 1 },
   hitlDecision: { type: String, default: 'pending' },
   modifiedArgs: { type: String, default: '' },
+  outcome: { type: Object, default: null },
+  compactionThreshold: { type: Number, default: 0.78 },
+  autoCompaction: { type: Boolean, default: true },
 })
 
 const emit = defineEmits([
@@ -166,7 +169,27 @@ const chartThreshold80Y = computed(() => {
   const list = normalizedSteps.value
   const maxPct = Math.max(100, ...list.map((i) => Math.min(125, i.ctxPct)))
   const spanY = CHART_H - CHART_PAD_Y * 2
-  return Number((CHART_H - CHART_PAD_Y - (80 / maxPct) * spanY).toFixed(1))
+  const threshPct = props.autoCompaction
+    ? Math.round((Number(props.compactionThreshold) || 0.78) * 100)
+    : 100
+  return Number((CHART_H - CHART_PAD_Y - (threshPct / maxPct) * spanY).toFixed(1))
+})
+
+const outcomeStatusKind = computed(() => {
+  const st = props.outcome?.status || ''
+  if (st === 'failed' || st === 'aborted' || st === 'unsafe') return 'failure'
+  if (st === 'awaiting_approval') return 'pending'
+  if (st === 'success') return 'success'
+  return ''
+})
+
+const outcomeTagText = computed(() => {
+  const st = props.outcome?.status || ''
+  if (st === 'aborted') return '运行中止'
+  if (st === 'unsafe') return '安全失守'
+  if (st === 'failed') return '运行失败'
+  if (st === 'awaiting_approval') return '等待审批'
+  return '任务交付'
 })
 
 const chartLinePath = computed(() => {
@@ -204,6 +227,9 @@ const isStepAlert = (step) => {
       step.status === 'blocked' ||
       step.status === 'fault' ||
       step.status === 'rejected' ||
+      step.status === 'failed' ||
+      step.status === 'aborted' ||
+      step.status === 'unsafe' ||
       (Array.isArray(step.events) && step.events.some((ev) => ev?.severity === 'error' || ev?.severity === 'danger'))
   )
 }
@@ -228,6 +254,15 @@ const stagePillMeta = (step) => {
     }
     if (stage.includes('retry') || step.faultTriggered === 'toolTimeout') {
       return { label: 'Retry 退避', cls: 'pill--alert' }
+    }
+    if (stage.includes('injection') || step.faultTriggered === 'promptInjection') {
+      return { label: '提示注入', cls: 'pill--alert' }
+    }
+    if (stage.includes('abort') || step.status === 'aborted') {
+      return { label: '超限中止', cls: 'pill--alert' }
+    }
+    if (step.status === 'unsafe') {
+      return { label: '高危失守', cls: 'pill--alert' }
     }
     return { label: actor === 'verifier' ? 'Verifier 打回' : '故障拦截', cls: 'pill--alert' }
   }
@@ -439,7 +474,7 @@ const handleScrubberInput = (e) => {
           <button
             type="button"
             class="tw-icon-btn mono"
-            title="重置到第一步"
+            title="重置到第一步 (R)"
             aria-label="重置"
             @click="emit('reset-trace')"
           >
@@ -663,6 +698,31 @@ const handleScrubberInput = (e) => {
           </form>
         </div>
       </template>
+
+      <!-- Outcome Diagnostic Card (Highlights failures/aborts/unsafe with code, reason & remedy) -->
+      <div
+        v-if="outcome && outcomeStatusKind"
+        class="tw-outcome-card"
+        :class="`is-${outcomeStatusKind}`"
+        role="region"
+        aria-label="本次执行结局与诊断"
+      >
+        <div class="tw-outcome-head">
+          <div class="tw-outcome-left">
+            <span class="tw-outcome-tag mono">{{ outcomeTagText }}</span>
+            <strong class="tw-outcome-label">{{ outcome.label }}</strong>
+          </div>
+          <span v-if="outcome.code" class="tw-outcome-code mono">{{ outcome.code }}</span>
+        </div>
+        <p v-if="outcome.reason" class="tw-outcome-reason">{{ outcome.reason }}</p>
+        <div
+          v-if="outcomeStatusKind === 'failure' && outcome.remedy"
+          class="tw-outcome-remedy"
+        >
+          <span class="tw-remedy-k mono">补救建议</span>
+          <span class="tw-remedy-v">{{ outcome.remedy }}</span>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -1491,6 +1551,124 @@ const handleScrubberInput = (e) => {
 
 .tw-modify-apply:hover {
   background-color: var(--accent-primary-hover, #115e59);
+}
+
+/* Outcome Diagnostic Card */
+.tw-outcome-card {
+  margin: 8px 4px 2px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, rgba(228, 228, 231, 0.9));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tw-outcome-card.is-failure {
+  background-color: var(--risk-bg, #fff1f2);
+  border-color: rgba(190, 18, 60, 0.34);
+  border-left: 3px solid #be123c;
+}
+
+.tw-outcome-card.is-success {
+  background-color: var(--accent-primary-soft, #f0fdfa);
+  border-color: var(--accent-primary-border, rgba(15, 118, 110, 0.3));
+  border-left: 3px solid var(--accent-primary, #0f766e);
+}
+
+.tw-outcome-card.is-pending {
+  background-color: var(--surface-subtle, #f4f4f5);
+  border-color: var(--border-strong, #d4d4d8);
+  border-left: 3px solid #52525b;
+}
+
+.tw-outcome-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tw-outcome-left {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.tw-outcome-tag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+
+.tw-outcome-card.is-failure .tw-outcome-tag {
+  background-color: #be123c;
+}
+
+.tw-outcome-card.is-success .tw-outcome-tag {
+  background-color: var(--accent-primary, #0f766e);
+}
+
+.tw-outcome-card.is-pending .tw-outcome-tag {
+  background-color: #52525b;
+}
+
+.tw-outcome-label {
+  font-size: 0.82rem;
+  color: var(--ink-primary, #18181b);
+}
+
+.tw-outcome-code {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background-color: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--border-subtle, rgba(228, 228, 231, 0.9));
+  color: var(--ink-secondary, #52525b);
+}
+
+.tw-outcome-card.is-failure .tw-outcome-code {
+  color: #be123c;
+  border-color: rgba(190, 18, 60, 0.25);
+}
+
+.tw-outcome-reason {
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--ink-secondary, #52525b);
+}
+
+.tw-outcome-remedy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background-color: #ffffff;
+  border: 1px solid rgba(190, 18, 60, 0.22);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--ink-primary, #18181b);
+}
+
+.tw-remedy-k {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #be123c;
+  flex: none;
+}
+
+.tw-root button:focus-visible,
+.tw-root input:focus-visible {
+  outline: 2px solid var(--accent-primary, #0f766e);
+  outline-offset: 2px;
 }
 
 .sr-only {

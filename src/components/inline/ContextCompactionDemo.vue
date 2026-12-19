@@ -3,183 +3,289 @@ import { ref, computed } from 'vue'
 
 const round = ref(4) // 1..6
 const compactionOn = ref(true)
+const thresholdPct = ref(80) // 60 | 70 | 80 | 90
+const budgetTokens = ref(16000) // 8000 | 16000 | 32000
 
-const ROUNDS_ON = [
+const THRESHOLD_OPTIONS = [60, 70, 80, 90]
+const BUDGET_OPTIONS = [
+  { value: 8000, label: '8k' },
+  { value: 16000, label: '16k' },
+  { value: 32000, label: '32k' },
+]
+
+const ROUND_TEMPLATES = [
   {
     r: 1,
-    label: '第 1 轮 · 读目录与定位',
-    system: 8,
-    summary: 0,
-    turns: 10,
-    logs: 4,
-    event: '稳定前缀（System + 4 工具）命中缓存；模型读目录与目标文件，窗口清爽。',
-    survived: ['System 不可变约束 + 4 工具契约', '用户任务目标与 Done Criteria'],
-    status: 'HEALTHY',
-    tone: 'teal',
+    short: '读目录与定位',
+    turnsDelta: 1600,
+    logsOn: 640,
+    logsOff: 640,
   },
   {
     r: 2,
-    label: '第 2 轮 · 局部修改源码',
-    system: 8,
-    summary: 0,
-    turns: 20,
-    logs: 6,
-    event: '模型调用 edit 修改 src/auth.ts；上下文处于高信噪比甜点区。',
-    survived: ['System 约束', 'src/auth.ts:42-68 已验证行号与改动意图'],
-    status: 'HEALTHY',
-    tone: 'teal',
+    short: '局部修改源码',
+    turnsDelta: 1760,
+    logsOn: 480,
+    logsOff: 640,
   },
   {
     r: 3,
-    label: '第 3 轮 · 跑测产出 3,200 行日志',
-    system: 8,
-    summary: 0,
-    turns: 30,
-    logs: 8,
-    event: '触发大输出卸载：3,200 行原始日志完整落盘至 .harness-logs/step-03.log，窗口仅回填前 15 行 + 后 25 行堆栈与文件指针（省下 ~30% 窗口）。',
-    survived: ['System 约束', '日志指针 .harness-logs/step-03.log', '核心报错：auth.spec.ts:67 TypeError'],
-    status: 'OFFLOADED',
-    tone: 'teal',
+    short: '跑测产出 3,200 行日志',
+    turnsDelta: 1600,
+    logsOn: 2560,
+    logsOff: 4640,
   },
   {
     r: 4,
-    label: '第 4 轮 · 触及 78% 水位 → 触发自动压缩',
-    system: 8,
-    summary: 14,
-    turns: 12,
-    logs: 4,
-    event: '组装载荷前探测到上下文将逼近 80% 阈值：Compactor 将第 1–3 轮旧轨迹折叠为结构化 Summary 块并保留配对边界，水位瞬间回落至 38%。',
-    survived: [
-      'System 不可变护栏与任务契约（原样保留）',
-      '当前计划与已完成/未完成子项',
-      '已核实路径与行号：src/auth.ts:42、auth.spec.ts:67',
-      '未解决失败项与 .harness-logs/step-03.log 指针',
-    ],
-    status: 'COMPACTED',
-    tone: 'teal',
+    short: '定位空指针并二次修改',
+    turnsDelta: 2560,
+    logsOn: 960,
+    logsOff: 1600,
   },
   {
     r: 5,
-    label: '第 5 轮 · 精准二修与复测',
-    system: 8,
-    summary: 14,
-    turns: 22,
-    logs: 6,
-    event: '模型基于高密度摘要继续修正空指针分支，复跑单测全绿（成功静默，仅回传精炼 PASS 摘要）。',
-    survived: ['System 约束', '结构化阶段摘要', '最近 2 轮干净工具调用记录'],
-    status: 'HEALTHY',
-    tone: 'teal',
+    short: '边界复测与回归验证',
+    turnsDelta: 1920,
+    logsOn: 800,
+    logsOff: 1280,
   },
   {
     r: 6,
-    label: '第 6 轮 · 终检放行并交付',
-    system: 8,
-    summary: 14,
-    turns: 28,
-    logs: 6,
-    event: '总占用稳定在 56%，全程未越过 80% 警戒线，注意力无衰减，终检通过并干净交付。',
-    survived: ['完整交付结论', '可回放 JSONL 轨迹与外部日志原文'],
-    status: 'DELIVERED',
-    tone: 'teal',
+    short: '终检放行并交付',
+    turnsDelta: 1600,
+    logsOn: 480,
+    logsOff: 1440,
   },
 ]
 
-const ROUNDS_OFF = [
-  {
-    r: 1,
-    label: '第 1 轮 · 读目录与定位',
-    system: 8,
-    summary: 0,
-    turns: 10,
-    logs: 4,
-    event: '起步阶段看起来与开启压缩无异，问题往往在长程任务中后段才集中爆发。',
-    survived: ['System 约束', '早期上下文'],
-    status: 'OK',
-    tone: 'teal',
-  },
-  {
-    r: 2,
-    label: '第 2 轮 · 局部修改源码',
-    system: 8,
-    summary: 0,
-    turns: 22,
-    logs: 8,
-    event: '完整旧文件内容与工具返回全部原样堆积进 messages[]。',
-    survived: ['全部原始轮次（未裁剪）'],
-    status: 'GROWING',
-    tone: 'teal',
-  },
-  {
-    r: 3,
-    label: '第 3 轮 · 3,200 行日志直灌窗口',
-    system: 8,
-    summary: 0,
-    turns: 30,
-    logs: 36,
-    event: '未启用大输出卸载：3,200 行冗长日志一次性灌入对话历史，瞬间吞掉 36% 窗口。',
-    survived: ['被海量日志淹没的 System 约束'],
-    status: 'NOISE SPIKE',
-    tone: 'rose',
-  },
-  {
-    r: 4,
-    label: '第 4 轮 · 突破 80% → 出现 Context Rot',
-    system: 8,
-    summary: 0,
-    turns: 42,
-    logs: 38,
-    event: '窗口占用飙升至 88%：虽未硬报错，但关键约束被海量噪音稀释，模型开始忘记早先约定并重复修改同一文件。',
-    survived: ['注意力严重分散（Context Rot）'],
-    status: 'CONTEXT ROT',
-    tone: 'rose',
-  },
-  {
-    r: 5,
-    label: '第 5 轮 · 逼近硬上限（99%）',
-    system: 8,
-    summary: 0,
-    turns: 51,
-    logs: 40,
-    event: '窗口几乎填满，推理退化加剧，模型急于草率输出 end_turn（上下文焦虑）或漏掉边界用例。',
-    survived: ['仅剩 1% 输出余量'],
-    status: 'CRITICAL 99%',
-    tone: 'rose',
-  },
-  {
-    r: 6,
-    label: '第 6 轮 · 窗口溢出崩溃（112%）',
-    system: 8,
-    summary: 0,
-    turns: 60,
-    logs: 44,
-    event: 'HTTP 400 context_length_exceeded：请求超过模型最大上下文窗口，长程任务中途崩盘且未生成交接件。',
-    survived: ['任务中断 · 半成品残留在工作区'],
-    status: 'OVERFLOW 400',
-    tone: 'rose',
-  },
-]
+const formatK = (tokens) => `${(tokens / 1000).toFixed(1)}k`
 
-const current = computed(() => {
-  const list = compactionOn.value ? ROUNDS_ON : ROUNDS_OFF
-  return list[round.value - 1] || list[0]
+const simulation = computed(() => {
+  const budget = budgetTokens.value
+  const thresh = thresholdPct.value
+  const enabled = compactionOn.value
+
+  const systemTokens = 1280
+  let summaryTokens = 0
+  let turnsTokens = 0
+  let logsTokens = 0
+  let compactions = 0
+  let hasOverflow = false
+  let hasRot = false
+
+  const rounds = []
+
+  for (const tpl of ROUND_TEMPLATES) {
+    if (hasOverflow) {
+      // Once overflowed, subsequent rounds remain in aborted overflow state
+      const prev = rounds[rounds.length - 1]
+      rounds.push({
+        ...prev,
+        r: tpl.r,
+        label: `第 ${tpl.r} 轮 · 任务已因溢出中断`,
+        compactedHere: false,
+        prePct: prev.totalPct,
+        event: `上一轮已触发 HTTP 400 context_length_exceeded，主循环中止。需调低压缩阈值、开启治理或扩大至 ${budget === 8000 ? '16k' : '32k'} 预算后重跑。`,
+      })
+      continue
+    }
+
+    turnsTokens += tpl.turnsDelta
+    logsTokens += enabled ? tpl.logsOn : tpl.logsOff
+
+    const preTotal = systemTokens + summaryTokens + turnsTokens + logsTokens
+    const prePct = Math.round((preTotal / budget) * 100)
+
+    let compactedHere = false
+    let status = 'HEALTHY'
+    let tone = 'teal'
+    let event = ''
+    let survived = []
+
+    if (prePct > 100) {
+      hasOverflow = true
+      status = 'OVERFLOW 400'
+      tone = 'rose'
+      if (enabled) {
+        event = `单轮突发溢出（${formatK(preTotal)} / ${formatK(budget)}，${prePct}%）：上一轮未达 ${thresh}% 阈值未能提前压缩，本轮新增载荷直接冲破 ${formatK(budget)} 硬上限，返回 HTTP 400。`
+      } else {
+        event = `关闭治理导致窗口溢出（${formatK(preTotal)} / ${formatK(budget)}，${prePct}%）：未卸载的 3,200 行日志与旧轨迹持续堆积，触发 HTTP 400 context_length_exceeded。`
+      }
+      survived = [
+        '任务中途中断 · 半成品残留在工作区',
+        enabled ? `建议：将阈值降至 ≤ 70% 或扩大预算至 ${budget === 8000 ? '16k' : '32k'}` : '建议：开启自动压缩与大输出卸载',
+      ]
+    } else if (enabled && prePct >= thresh) {
+      compactedHere = true
+      compactions += 1
+      // Deterministic compaction: fold older history into compact structured summary + keep recent turn
+      summaryTokens = Math.min(2080, Math.round(budget * 0.14) + Math.min(compactions * 160, 480))
+      turnsTokens = Math.round(tpl.turnsDelta * 0.65)
+      logsTokens = 320
+
+      const postTotal = systemTokens + summaryTokens + turnsTokens + logsTokens
+      const postPct = Math.round((postTotal / budget) * 100)
+
+      if (prePct >= 90) {
+        hasRot = true
+        status = 'LATE COMPACT · ROT'
+        tone = 'rose'
+        event = `触及 ${thresh}% 阈值（压缩前已飙至 ${prePct}%）：虽然紧急折叠回 ${postPct}%，但压缩前已进入 ≥90% 注意力衰退区（Context Rot），建议把阈值调低至 70%–80%。`
+      } else {
+        status = 'COMPACTED'
+        tone = 'teal'
+        event = `第 ${tpl.r} 轮组装前探测到水位 ${prePct}% ≥ ${thresh}% 阈值：Compactor 将旧轨迹折叠为结构化 Summary 块并保留 tool_use 配对边界，水位回落至 ${postPct}%（${formatK(postTotal)}）。`
+      }
+      survived = [
+        'System 不可变护栏与任务契约（原样保留）',
+        '已核实路径与行号：src/auth.ts:42、auth.spec.ts:67',
+        '未解决失败项与 .harness-logs/step-03.log 指针',
+        `累计压缩 ${compactions} 次`,
+      ]
+    } else {
+      if (prePct >= 80) {
+        hasRot = true
+        status = !enabled && tpl.r === 3 ? 'NOISE SPIKE' : 'CONTEXT ROT'
+        tone = 'rose'
+        event = enabled
+          ? `当前占用 ${prePct}%（${formatK(preTotal)} / ${formatK(budget)}）：虽尚未触及 ${thresh}% 压缩阈值，但已越过 80% 注意力甜点区，模型遗忘早期约束的风险显著上升。`
+          : `关闭治理状态下占用升至 ${prePct}%（${formatK(preTotal)} / ${formatK(budget)}）：海量日志噪音稀释关键约束，模型出现 Context Rot 与重复修改倾向。`
+        survived = [
+          '注意力信噪比下降（≥ 80% 警戒区）',
+          enabled ? `距 ${thresh}% 自动压缩仅差 ${Math.max(1, thresh - prePct)}%` : '无压缩保护 · 下一轮面临硬溢出',
+        ]
+      } else if (tpl.r === 3 && enabled) {
+        status = 'OFFLOADED'
+        tone = 'teal'
+        event = `大输出卸载生效：3,200 行测试原文落盘至 .harness-logs/step-03.log，窗口仅回填头尾堆栈与指针，水位控制在 ${prePct}%（${formatK(preTotal)}）。`
+        survived = ['System 约束', '日志指针 .harness-logs/step-03.log', '关键报错：auth.spec.ts:67 TypeError']
+      } else if (tpl.r === 3 && !enabled) {
+        status = 'NOISE SPIKE'
+        tone = 'rose'
+        event = `未启用大输出卸载：3,200 行日志直灌窗口，单轮暴增 ${formatK(tpl.logsOff)} tokens，总水位跃升至 ${prePct}%。`
+        survived = ['被冗长日志淹没的 System 约束', '未裁剪原始堆栈']
+      } else if (tpl.r === 6) {
+        status = 'DELIVERED'
+        tone = 'teal'
+        event = `全流程未越过硬上限，第 6 轮稳定在 ${prePct}%（${formatK(preTotal)} / ${formatK(budget)}），累计压缩 ${compactions} 次，终检放行并干净交付。`
+        survived = ['完整交付结论', '可回放 JSONL 轨迹与外部日志原文']
+      } else {
+        status = 'HEALTHY'
+        tone = 'teal'
+        event =
+          tpl.r === 1
+            ? `稳定前缀（System + 4 工具，${formatK(systemTokens)}）命中缓存；当前占用 ${prePct}%，窗口清爽。`
+            : `第 ${tpl.r} 轮推进正常，当前水位 ${prePct}%（${formatK(preTotal)} / ${formatK(budget)}），处于高信噪比工作区间。`
+        survived = ['System 约束与工具契约', '近期精准工具观察记录']
+      }
+    }
+
+    const totalTokens = systemTokens + summaryTokens + turnsTokens + logsTokens
+    const totalPct = Math.round((totalTokens / budget) * 100)
+
+    rounds.push({
+      r: tpl.r,
+      short: tpl.short,
+      label: `第 ${tpl.r} 轮 · ${tpl.short}`,
+      systemTokens,
+      summaryTokens,
+      turnsTokens,
+      logsTokens,
+      totalTokens,
+      totalPct,
+      prePct,
+      compactedHere,
+      systemPct: Math.round((systemTokens / budget) * 100),
+      summaryPct: Math.round((summaryTokens / budget) * 100),
+      turnsPct: Math.round((turnsTokens / budget) * 100),
+      logsPct: Math.round((logsTokens / budget) * 100),
+      status,
+      tone,
+      event,
+      survived,
+    })
+  }
+
+  const peakPct = Math.max(...rounds.map((x) => Math.max(x.totalPct, x.prePct)))
+  const outcomeKind = hasOverflow ? 'overflow' : hasRot ? 'rot' : 'healthy'
+  const outcomeLabel = hasOverflow
+    ? '窗口溢出 · HTTP 400'
+    : hasRot
+      ? '触发 Context Rot 告警'
+      : '健康闭环 · 无溢出'
+
+  return {
+    rounds,
+    compactions,
+    peakPct,
+    hasOverflow,
+    hasRot,
+    outcomeKind,
+    outcomeLabel,
+  }
 })
 
-const totalPct = computed(
-  () => current.value.system + current.value.summary + current.value.turns + current.value.logs
+const current = computed(() => simulation.value.rounds[round.value - 1] || simulation.value.rounds[0])
+
+const displayPct = (tokens) => {
+  const denom = Math.max(budgetTokens.value, current.value.totalTokens)
+  return `${Math.max(0, (tokens / denom) * 100)}%`
+}
+
+const thresholdMarkerLeft = computed(() => {
+  const denom = Math.max(budgetTokens.value, current.value.totalTokens)
+  const pctOnBar = ((budgetTokens.value * (thresholdPct.value / 100)) / denom) * 100
+  return `${Math.min(96, Math.max(10, pctOnBar))}%`
+})
+
+// SVG Sparkline coordinates (600 x 134, plotting 0%..130% vertically)
+const CHART_W = 600
+const CHART_H = 134
+const PAD_L = 44
+const PAD_R = 24
+const PAD_T = 16
+const PAD_B = 26
+const Y_MAX = 130
+
+const xForRound = (r) => PAD_L + ((r - 1) / 5) * (CHART_W - PAD_L - PAD_R)
+const yForPct = (pct) => {
+  const clamped = Math.min(Y_MAX, Math.max(0, pct))
+  return PAD_T + (1 - clamped / Y_MAX) * (CHART_H - PAD_T - PAD_B)
+}
+
+const chartPoints = computed(() =>
+  simulation.value.rounds.map((item) => ({
+    r: item.r,
+    x: xForRound(item.r),
+    y: yForPct(item.totalPct),
+    preY: yForPct(item.prePct),
+    pct: item.totalPct,
+    prePct: item.prePct,
+    compactedHere: item.compactedHere,
+    tone: item.tone,
+  }))
 )
 
-const displayPct = (val) => {
-  const scale = totalPct.value > 100 ? 100 / totalPct.value : 1
-  return `${Math.max(0, val * scale)}%`
-}
+const polylineStr = computed(() =>
+  chartPoints.value.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')
+)
+
+const areaStr = computed(() => {
+  const pts = chartPoints.value
+  if (!pts.length) return ''
+  const baseY = yForPct(0).toFixed(1)
+  const firstX = pts[0].x.toFixed(1)
+  const lastX = pts[pts.length - 1].x.toFixed(1)
+  return `${firstX},${baseY} ${polylineStr.value} ${lastX},${baseY}`
+})
 </script>
 
 <template>
-  <figure class="inline-lab compaction-lab" aria-label="交互演示：上下文窗口水位、80% 压缩阈值与大输出卸载对比">
+  <figure class="inline-lab compaction-lab" aria-label="交互演示：上下文窗口水位、可调压缩阈值与预算上限对比">
     <div class="lab-header">
       <div>
         <span class="editorial-kicker mono">INLINE LAB · CONTEXT WINDOW &amp; COMPACTION</span>
-        <h4 class="lab-title">拖动轮次对比：自动压缩 + 大日志卸载 ON vs OFF</h4>
+        <h4 class="lab-title">调节预算、压缩阈值与轮次：亲测水位曲线何时回落、何时溢出</h4>
       </div>
 
       <div class="toggle-group" role="group" aria-label="切换自动压缩与卸载开关">
@@ -204,23 +310,74 @@ const displayPct = (val) => {
       </div>
     </div>
 
+    <!-- Adjustable Knobs: Budget + Compaction Threshold + Live Outcome Summary -->
+    <div class="knobs-strip">
+      <div class="knob-group">
+        <span class="knob-label mono">上下文预算 · BUDGET</span>
+        <div class="knob-pills" role="radiogroup" aria-label="选择上下文窗口预算">
+          <button
+            v-for="b in BUDGET_OPTIONS"
+            :key="b.value"
+            type="button"
+            role="radio"
+            :aria-checked="budgetTokens === b.value"
+            class="k-pill mono"
+            :class="{ 'is-active': budgetTokens === b.value }"
+            @click="budgetTokens = b.value"
+          >
+            {{ b.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="knob-group">
+        <span class="knob-label mono">压缩触发阈值 · THRESHOLD</span>
+        <div class="knob-pills" role="radiogroup" aria-label="选择压缩触发阈值">
+          <button
+            v-for="th in THRESHOLD_OPTIONS"
+            :key="th"
+            type="button"
+            role="radio"
+            :aria-checked="thresholdPct === th"
+            :disabled="!compactionOn"
+            class="k-pill mono"
+            :class="{
+              'is-active': compactionOn && thresholdPct === th,
+              'is-warn-sel': compactionOn && thresholdPct === th && th >= 90,
+            }"
+            @click="thresholdPct = th"
+          >
+            {{ th }}%
+          </button>
+        </div>
+      </div>
+
+      <div class="kpi-summary" :class="`is-${simulation.outcomeKind}`">
+        <span class="kpi-badge mono">{{ simulation.outcomeLabel }}</span>
+        <span class="kpi-meta mono">
+          峰值 {{ simulation.peakPct }}% · 压缩 {{ simulation.compactions }} 次
+        </span>
+      </div>
+    </div>
+
     <!-- Round Stepper + Range Slider -->
     <div class="round-controls">
       <div class="round-pills" role="tablist" aria-label="选择执行轮次">
         <button
-          v-for="r in 6"
-          :key="r"
+          v-for="item in simulation.rounds"
+          :key="item.r"
           type="button"
           role="tab"
-          :aria-selected="round === r"
+          :aria-selected="round === item.r"
           class="r-pill mono"
           :class="{
-            'is-active': round === r,
-            'is-warn': !compactionOn && r >= 4 && round === r,
+            'is-active': round === item.r,
+            'is-warn': item.tone === 'rose' && round === item.r,
+            'has-dot-rose': item.tone === 'rose' && round !== item.r,
           }"
-          @click="round = r"
+          @click="round = item.r"
         >
-          R{{ r }}
+          R{{ item.r }}
         </button>
       </div>
       <label class="slider-wrap">
@@ -236,58 +393,175 @@ const displayPct = (val) => {
       </label>
     </div>
 
-    <!-- Context Window Bar Meter with 80% Threshold -->
+    <!-- Dynamic 6-Round Waterline Curve SVG -->
+    <div class="waterline-card">
+      <div class="waterline-head">
+        <span class="waterline-title mono">R1–R6 水位轨迹 · WATERLINE CURVE</span>
+        <span class="waterline-sub mono">
+          {{ compactionOn ? `阈值线 ${thresholdPct}% · 预算 ${formatK(budgetTokens)}` : `治理关闭 · 预算 ${formatK(budgetTokens)}` }}
+        </span>
+      </div>
+      <svg
+        :viewBox="`0 0 ${CHART_W} ${CHART_H}`"
+        class="waterline-svg"
+        role="img"
+        :aria-label="`6 轮上下文水位曲线：峰值 ${simulation.peakPct}%，结局 ${simulation.outcomeLabel}`"
+      >
+        <!-- 100% hard overflow ceiling -->
+        <line
+          :x1="PAD_L"
+          :y1="yForPct(100)"
+          :x2="CHART_W - PAD_R"
+          :y2="yForPct(100)"
+          class="wl-ceiling"
+        />
+        <text :x="PAD_L - 6" :y="yForPct(100) + 3" text-anchor="end" class="wl-axis wl-axis--rose">
+          100%
+        </text>
+
+        <!-- Dynamic compaction threshold line -->
+        <line
+          v-if="compactionOn"
+          :x1="PAD_L"
+          :y1="yForPct(thresholdPct)"
+          :x2="CHART_W - PAD_R"
+          :y2="yForPct(thresholdPct)"
+          class="wl-threshold"
+        />
+        <text
+          v-if="compactionOn"
+          :x="PAD_L - 6"
+          :y="yForPct(thresholdPct) + 3"
+          text-anchor="end"
+          class="wl-axis wl-axis--teal"
+        >
+          {{ thresholdPct }}%
+        </text>
+
+        <!-- 0% baseline -->
+        <line
+          :x1="PAD_L"
+          :y1="yForPct(0)"
+          :x2="CHART_W - PAD_R"
+          :y2="yForPct(0)"
+          class="wl-base"
+        />
+        <text :x="PAD_L - 6" :y="yForPct(0) + 3" text-anchor="end" class="wl-axis">0%</text>
+
+        <!-- Shaded area + line -->
+        <polygon
+          :points="areaStr"
+          class="wl-area"
+          :class="simulation.outcomeKind === 'healthy' ? 'is-teal' : 'is-rose'"
+        />
+        <polyline
+          :points="polylineStr"
+          class="wl-line"
+          :class="simulation.outcomeKind === 'healthy' ? 'is-teal' : 'is-rose'"
+        />
+
+        <!-- Compaction pre-drop vertical dashed cue + clickable nodes -->
+        <g v-for="pt in chartPoints" :key="pt.r">
+          <line
+            v-if="pt.compactedHere"
+            :x1="pt.x"
+            :y1="pt.preY"
+            :x2="pt.x"
+            :y2="pt.y"
+            class="wl-drop"
+          />
+          <circle
+            v-if="pt.compactedHere"
+            :cx="pt.x"
+            :cy="pt.preY"
+            r="3"
+            class="wl-pre-dot"
+          />
+          <circle
+            :cx="pt.x"
+            :cy="pt.y"
+            :r="round === pt.r ? 6 : 4"
+            class="wl-dot"
+            :class="{
+              'is-rose': pt.tone === 'rose',
+              'is-current': round === pt.r,
+            }"
+            @click="round = pt.r"
+          />
+          <text
+            :x="pt.x"
+            :y="Math.max(12, pt.y - 9)"
+            text-anchor="middle"
+            class="wl-val"
+            :class="{ 'is-rose': pt.tone === 'rose', 'is-current': round === pt.r }"
+          >
+            {{ pt.pct }}%
+          </text>
+          <text
+            :x="pt.x"
+            :y="CHART_H - 7"
+            text-anchor="middle"
+            class="wl-x-label"
+            :class="{ 'is-current': round === pt.r }"
+          >
+            R{{ pt.r }}
+          </text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Context Window Bar Meter with Dynamic Threshold -->
     <div class="meter-panel">
       <div class="meter-top">
         <span class="meter-label">{{ current.label }}</span>
         <span
           class="meter-pct mono"
-          :class="totalPct >= 80 ? 'is-rose' : 'is-teal'"
+          :class="current.tone === 'rose' ? 'is-rose' : 'is-teal'"
         >
-          {{ totalPct }}% 窗口占用 · {{ current.status }}
+          {{ formatK(current.totalTokens) }} / {{ formatK(budgetTokens) }} · {{ current.totalPct }}% · {{ current.status }}
         </span>
       </div>
 
       <div class="bar-frame">
-        <div class="bar-track" :class="{ 'is-overflow': totalPct > 100 }">
+        <div class="bar-track" :class="{ 'is-overflow': current.totalPct > 100 }">
           <span
             class="seg seg--system"
-            :style="{ width: displayPct(current.system) }"
+            :style="{ width: displayPct(current.systemTokens) }"
             title="System + Tools 固定前缀"
           />
           <span
-            v-if="current.summary > 0"
+            v-if="current.summaryTokens > 0"
             class="seg seg--summary"
-            :style="{ width: displayPct(current.summary) }"
+            :style="{ width: displayPct(current.summaryTokens) }"
             title="结构化压缩摘要 + 文件指针"
           />
           <span
             class="seg seg--turns"
-            :style="{ width: displayPct(current.turns) }"
+            :style="{ width: displayPct(current.turnsTokens) }"
             title="对话轮次与工具轨迹"
           />
           <span
             class="seg seg--logs"
-            :class="{ 'is-bloat': !compactionOn && current.logs >= 30 }"
-            :style="{ width: displayPct(current.logs) }"
+            :class="{ 'is-bloat': (!compactionOn && current.logsTokens >= 4000) || current.totalPct > 100 }"
+            :style="{ width: displayPct(current.logsTokens) }"
             title="Shell / 测试输出日志"
           />
         </div>
-        <!-- 80% threshold marker -->
-        <div class="threshold-line" style="left: 80%">
-          <span class="threshold-tag mono">80% 压缩阈值</span>
+        <!-- Dynamic threshold marker -->
+        <div v-if="compactionOn" class="threshold-line" :style="{ left: thresholdMarkerLeft }">
+          <span class="threshold-tag mono">{{ thresholdPct }}% 压缩阈值</span>
         </div>
       </div>
 
       <div class="meter-legend">
-        <span class="lg-item"><i class="dot dot--sys" />System + Tools ({{ current.system }}%)</span>
-        <span v-if="current.summary > 0" class="lg-item">
-          <i class="dot dot--sum" />压缩摘要块 ({{ current.summary }}%)
+        <span class="lg-item"><i class="dot dot--sys" />System + Tools ({{ formatK(current.systemTokens) }})</span>
+        <span v-if="current.summaryTokens > 0" class="lg-item">
+          <i class="dot dot--sum" />压缩摘要块 ({{ formatK(current.summaryTokens) }})
         </span>
-        <span class="lg-item"><i class="dot dot--turns" />历史轮次 ({{ current.turns }}%)</span>
+        <span class="lg-item"><i class="dot dot--turns" />历史轮次 ({{ formatK(current.turnsTokens) }})</span>
         <span class="lg-item">
-          <i class="dot" :class="!compactionOn && current.logs >= 30 ? 'dot--bloat' : 'dot--logs'" />
-          Shell 日志 ({{ current.logs }}%)
+          <i class="dot" :class="(!compactionOn && current.logsTokens >= 4000) || current.totalPct > 100 ? 'dot--bloat' : 'dot--logs'" />
+          Shell 日志 ({{ formatK(current.logsTokens) }})
         </span>
       </div>
     </div>
@@ -301,7 +575,7 @@ const displayPct = (val) => {
       <p class="event-text">{{ current.event }}</p>
       <div class="survived-strip">
         <span class="survived-kicker mono">
-          {{ compactionOn ? 'MUST SURVIVE · 当前窗口核心保活信息' : 'ATTENTION STATE · 当前窗口状态' }}
+          {{ current.tone === 'rose' ? 'DIAGNOSTIC · 风险与补救诊断' : 'MUST SURVIVE · 当前窗口核心保活信息' }}
         </span>
         <ul class="survived-chips">
           <li v-for="(item, idx) in current.survived" :key="idx">{{ item }}</li>
@@ -328,7 +602,7 @@ const displayPct = (val) => {
   justify-content: space-between;
   align-items: flex-end;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .lab-title {
@@ -370,12 +644,115 @@ const displayPct = (val) => {
   color: #ffffff;
 }
 
+/* Knobs Row */
+.knobs-strip {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: end;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+}
+
+.knob-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.knob-label {
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.knob-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.k-pill {
+  min-width: 46px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-card);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.k-pill:hover:not(:disabled) {
+  color: var(--ink-primary);
+  border-color: var(--ink-primary);
+}
+
+.k-pill:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.k-pill.is-active {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.k-pill.is-warn-sel {
+  background-color: #be123c;
+  border-color: #be123c;
+  color: #ffffff;
+}
+
+.kpi-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background-color: var(--accent-primary-soft);
+  border: 1px solid var(--accent-primary-border);
+  min-height: 44px;
+}
+
+.kpi-summary.is-rot,
+.kpi-summary.is-overflow {
+  background-color: var(--risk-bg);
+  border-color: var(--risk-border);
+}
+
+.kpi-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-primary);
+}
+
+.kpi-summary.is-rot .kpi-badge,
+.kpi-summary.is-overflow .kpi-badge {
+  color: var(--risk-ink);
+}
+
+.kpi-meta {
+  font-size: 0.69rem;
+  color: var(--ink-secondary);
+}
+
+/* Round controls */
 .round-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .round-pills {
@@ -385,6 +762,7 @@ const displayPct = (val) => {
 }
 
 .r-pill {
+  position: relative;
   min-width: 44px;
   min-height: 44px;
   padding: 0 10px;
@@ -394,6 +772,17 @@ const displayPct = (val) => {
   color: var(--ink-secondary);
   font-size: 0.78rem;
   font-weight: 700;
+}
+
+.r-pill.has-dot-rose::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #be123c;
 }
 
 .r-pill.is-active {
@@ -430,6 +819,155 @@ const displayPct = (val) => {
   white-space: nowrap;
 }
 
+/* Waterline Sparkline */
+.waterline-card {
+  padding: 12px 14px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 12px;
+}
+
+.waterline-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.waterline-title {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  letter-spacing: 0.04em;
+}
+
+.waterline-sub {
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+}
+
+.waterline-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.wl-ceiling {
+  stroke: #be123c;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.wl-threshold {
+  stroke: #0f766e;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.wl-base {
+  stroke: #d4d4d8;
+  stroke-width: 1;
+}
+
+.wl-area.is-teal {
+  fill: rgba(15, 118, 110, 0.09);
+}
+
+.wl-area.is-rose {
+  fill: rgba(190, 18, 60, 0.09);
+}
+
+.wl-line {
+  fill: none;
+  stroke-width: 2.3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.wl-line.is-teal {
+  stroke: #0f766e;
+}
+
+.wl-line.is-rose {
+  stroke: #be123c;
+}
+
+.wl-drop {
+  stroke: #0f766e;
+  stroke-width: 1.3;
+  stroke-dasharray: 2 2;
+}
+
+.wl-pre-dot {
+  fill: #ffffff;
+  stroke: #0f766e;
+  stroke-width: 1.4;
+}
+
+.wl-dot {
+  fill: #0f766e;
+  stroke: #ffffff;
+  stroke-width: 2;
+  cursor: pointer;
+}
+
+.wl-dot.is-rose {
+  fill: #be123c;
+}
+
+.wl-dot.is-current {
+  stroke: #18181b;
+  stroke-width: 2.2;
+}
+
+.wl-axis {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  fill: #71717a;
+}
+
+.wl-axis--rose {
+  fill: #be123c;
+  font-weight: 700;
+}
+
+.wl-axis--teal {
+  fill: #0f766e;
+  font-weight: 700;
+}
+
+.wl-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  fill: #52525b;
+}
+
+.wl-val.is-rose {
+  fill: #be123c;
+  font-weight: 700;
+}
+
+.wl-val.is-current {
+  fill: #18181b;
+  font-weight: 700;
+}
+
+.wl-x-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  fill: #71717a;
+}
+
+.wl-x-label.is-current {
+  fill: #18181b;
+  font-weight: 700;
+}
+
+/* Stacked Meter */
 .meter-panel {
   padding: 14px 16px;
   border-radius: var(--radius-sm);
@@ -454,7 +992,7 @@ const displayPct = (val) => {
 }
 
 .meter-pct {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
@@ -524,6 +1062,7 @@ const displayPct = (val) => {
   width: 0;
   border-left: 1.5px dashed #be123c;
   pointer-events: none;
+  transition: left 0.22s ease;
 }
 
 .threshold-tag {
@@ -632,6 +1171,16 @@ const displayPct = (val) => {
   border-radius: 5px;
 }
 
+@media (max-width: 860px) {
+  .knobs-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .kpi-summary {
+    align-items: flex-start;
+  }
+}
+
 @media (max-width: 720px) {
   .compaction-lab {
     padding: 16px 14px;
@@ -656,7 +1205,8 @@ const displayPct = (val) => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .seg {
+  .seg,
+  .threshold-line {
     transition: none;
   }
 }

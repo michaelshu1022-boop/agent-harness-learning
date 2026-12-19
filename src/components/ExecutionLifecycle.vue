@@ -1,9 +1,11 @@
 <script setup>
-import { ref, computed, nextTick, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import gsap from 'gsap'
 import CiteLink from './CiteLink.vue'
 import ExecutionBenchAnatomy from './anatomy/ExecutionBenchAnatomy.vue'
 import ToolIdPairingDemo from './inline/ToolIdPairingDemo.vue'
+import TokenBudgetCacheDemo from './inline/TokenBudgetCacheDemo.vue'
+import RetryBackoffDemo from './inline/RetryBackoffDemo.vue'
 import {
   LIFECYCLE_OVERVIEW,
   LIFECYCLE_SCENARIOS,
@@ -20,8 +22,48 @@ const isPlaying = ref(false)
 const inspectorRef = ref(null)
 const stackListRef = ref(null)
 const scenarioBoxRef = ref(null)
+const protocolPreRef = ref(null)
+
+const protoOverflow = ref(false)
+const protoAtEnd = ref(false)
 
 let playTimer = null
+let protoResizeObserver = null
+
+const updateProtocolScroll = () => {
+  const el = protocolPreRef.value
+  if (!el) return
+  const overflowing = el.scrollWidth > el.clientWidth + 4
+  protoOverflow.value = overflowing
+  protoAtEnd.value = overflowing && el.scrollLeft + el.clientWidth >= el.scrollWidth - 4
+}
+
+const getScrollBehavior = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+
+const onProtocolKeydown = (e) => {
+  const el = protocolPreRef.value
+  if (!el) return
+  if (e.key === 'ArrowRight') {
+    e.preventDefault()
+    el.scrollBy({ left: 72, behavior: getScrollBehavior() })
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault()
+    el.scrollBy({ left: -72, behavior: getScrollBehavior() })
+  }
+}
+
+const nudgeProtocolScroll = (delta) => {
+  const el = protocolPreRef.value
+  if (!el) return
+  el.scrollBy({ left: delta, behavior: getScrollBehavior() })
+}
+
+const resetProtocolScroll = () => {
+  const el = protocolPreRef.value
+  if (!el) return
+  el.scrollTo({ left: 0, behavior: getScrollBehavior() })
+}
 
 const currentRegime = computed(
   () => EXECUTION_REGIMES.find((r) => r.id === activeRegimeId.value) || EXECUTION_REGIMES[0]
@@ -161,8 +203,26 @@ const switchScenario = async (id) => {
   }
 }
 
+onMounted(() => {
+  nextTick(() => {
+    updateProtocolScroll()
+    if (typeof ResizeObserver !== 'undefined' && protocolPreRef.value) {
+      protoResizeObserver = new ResizeObserver(() => {
+        updateProtocolScroll()
+      })
+      protoResizeObserver.observe(protocolPreRef.value)
+    }
+  })
+  window.addEventListener('resize', updateProtocolScroll, { passive: true })
+})
+
 onUnmounted(() => {
   stopAutoPlay()
+  if (protoResizeObserver) {
+    protoResizeObserver.disconnect()
+    protoResizeObserver = null
+  }
+  window.removeEventListener('resize', updateProtocolScroll)
 })
 </script>
 
@@ -424,21 +484,54 @@ onUnmounted(() => {
           <div class="protocol-code-col">
             <div class="protocol-head">
               <span class="protocol-title">{{ MESSAGES_PROTOCOL_SNIPPET.title }}</span>
-              <span class="protocol-badge mono">{{ MESSAGES_PROTOCOL_SNIPPET.badge }}</span>
-            </div>
-            <div class="protocol-pre mono" role="region" aria-label="实时联动协议报文切片">
-              <div
-                v-for="ln in MESSAGES_PROTOCOL_SNIPPET.lines"
-                :key="ln.num"
-                class="proto-line"
-                :class="{
-                  'is-lit': ln.tag === currentFrame.wireTag && ln.tag !== 'base',
-                  'is-gate-lit': ln.tag === 'gate' && currentFrame.wireTag === 'gate',
-                }"
-              >
-                <span class="proto-ln">{{ String(ln.num).padStart(2, '0') }}</span>
-                <span class="proto-txt">{{ ln.text }}</span>
+              <div class="protocol-head-meta">
+                <span class="protocol-badge mono">{{ MESSAGES_PROTOCOL_SNIPPET.badge }}</span>
+                <button
+                  v-if="protoOverflow && !protoAtEnd"
+                  type="button"
+                  class="code-scroll-hint"
+                  @click="nudgeProtocolScroll(140)"
+                >
+                  ← 左右滑动查看 →
+                </button>
+                <button
+                  v-else-if="protoOverflow && protoAtEnd"
+                  type="button"
+                  class="code-scroll-hint code-scroll-hint--end"
+                  @click="resetProtocolScroll"
+                >
+                  已滑至末尾 · ← 左滑返回
+                </button>
               </div>
+            </div>
+            <div class="code-scroll-frame">
+              <div
+                ref="protocolPreRef"
+                class="protocol-pre mono"
+                role="region"
+                tabindex="0"
+                aria-label="实时联动协议报文切片（聚焦后可用左右方向键横向滚动）"
+                @scroll="updateProtocolScroll"
+                @keydown="onProtocolKeydown"
+              >
+                <div
+                  v-for="ln in MESSAGES_PROTOCOL_SNIPPET.lines"
+                  :key="ln.num"
+                  class="proto-line"
+                  :class="{
+                    'is-lit': ln.tag === currentFrame.wireTag && ln.tag !== 'base',
+                    'is-gate-lit': ln.tag === 'gate' && currentFrame.wireTag === 'gate',
+                  }"
+                >
+                  <span class="proto-ln">{{ String(ln.num).padStart(2, '0') }}</span>
+                  <span class="proto-txt">{{ ln.text }}</span>
+                </div>
+              </div>
+              <div
+                class="code-scroll-mask"
+                :class="{ 'is-visible': protoOverflow && !protoAtEnd }"
+                aria-hidden="true"
+              />
             </div>
           </div>
           <div class="protocol-note-col">
@@ -460,6 +553,12 @@ onUnmounted(() => {
 
         <!-- Inline Micro-Interactive Lab: tool_use.id <-> tool_use_id Pairing Invariant -->
         <ToolIdPairingDemo />
+      </div>
+
+      <!-- Focused Engineering Micro-Labs: Prefix KV-Cache Cost & Tool Retry Backoff -->
+      <div class="lifecycle-extra-labs reveal-card">
+        <TokenBudgetCacheDemo />
+        <RetryBackoffDemo />
       </div>
 
       <!-- Compact 7-Step Quick Reference Table -->
@@ -1267,6 +1366,13 @@ onUnmounted(() => {
   margin-bottom: 10px;
 }
 
+.protocol-head-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .protocol-title {
   font-family: var(--font-display);
   font-size: 0.92rem;
@@ -1293,6 +1399,7 @@ onUnmounted(() => {
   font-size: 0.77rem;
   line-height: 1.62;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   max-width: 100%;
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1301,7 +1408,7 @@ onUnmounted(() => {
 .proto-line {
   display: flex;
   gap: 12px;
-  padding: 1px 14px;
+  padding: 1px 24px 1px 14px;
   border-left: 2.5px solid transparent;
   transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
   white-space: pre;
@@ -1383,6 +1490,20 @@ onUnmounted(() => {
   font-size: 0.8rem;
   line-height: 1.62;
   color: var(--ink-muted);
+}
+
+/* Extra Inline Micro-Labs Container */
+.lifecycle-extra-labs {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 36px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lifecycle-extra-labs :deep(.inline-lab) {
+  margin: 0;
 }
 
 /* Linear reference section */

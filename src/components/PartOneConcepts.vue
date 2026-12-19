@@ -48,7 +48,7 @@ watch(viewFilter, (val) => {
         <span class="section-eyebrow">PART 01 · 概念与缘起</span>
         <h2 class="section-title">Agent Harness 是什么、解决了什么问题、为什么需要它</h2>
         <p class="section-lead">
-          先用直觉边界看清“裸模型”与“装配 Harness 的完整 Agent”的工程分水岭，再深入拆解长程失效机理与一线实证。
+          裸模型只能根据当前窗口预测下一段文本，无法自己读写状态或拦截越权动作。这一章先划清模型与 Harness 的职责边界，再看清长程失效机理与一线实证。
         </p>
       </header>
 
@@ -144,7 +144,7 @@ watch(viewFilter, (val) => {
           :class="{ 'is-dimmed': isDimmed('synthesis') }"
         >
           <div class="callout-meta">
-            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 核心边界</span>
+            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 职责边界</span>
           </div>
           <h4 class="callout-title">{{ PART1_DEFINITION.synthesis.title }}</h4>
           <p class="callout-lead">{{ PART1_DEFINITION.synthesis.lead }}</p>
@@ -215,7 +215,7 @@ watch(viewFilter, (val) => {
               <thead>
                 <tr>
                   <th>工程层次</th>
-                  <th>核心关注点</th>
+                  <th>主要关注点</th>
                   <th>典型产出物</th>
                   <th>边界与说明</th>
                   <th>参考来源</th>

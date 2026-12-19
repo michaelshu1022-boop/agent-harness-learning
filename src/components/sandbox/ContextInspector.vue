@@ -11,6 +11,7 @@ const props = defineProps({
   selectedPart: { type: String, default: 'hopper' },
   isPlaying: { type: Boolean, default: false },
   hitlDecision: { type: String, default: 'pending' },
+  outcome: { type: Object, default: null },
 })
 
 const emit = defineEmits(['update:viewMode', 'select-part'])
@@ -42,6 +43,9 @@ const isAlertStep = computed(() => {
       s.status === 'blocked' ||
       s.status === 'fault' ||
       s.status === 'rejected' ||
+      s.status === 'failed' ||
+      s.status === 'aborted' ||
+      s.status === 'unsafe' ||
       (Array.isArray(s.events) && s.events.some((ev) => ev?.severity === 'error' || ev?.severity === 'danger'))
   )
 })
@@ -214,14 +218,14 @@ const resolvedEvents = computed(() => {
     list.push({
       type: 'COMPACTION',
       severity: 'warning',
-      label: '自动压缩活塞已触发',
+      label: '自动压缩已触发',
       detail: `已累计节省 ${formatTokens(s.compactedSavedTokens || 0)} tokens，保持上下文水位安全。`,
     })
   }
   if (s.faultTriggered) {
     list.push({
       type: String(s.faultTriggered).toUpperCase(),
-      severity: 'error',
+      severity: s.faultTriggered === 'promptInjection' && s.status !== 'unsafe' ? 'warning' : 'error',
       label: `故障注入生效：${s.stageLabel || s.faultTriggered}`,
       detail: s.summary,
     })
@@ -1374,6 +1378,11 @@ const highlightJson = (data) => {
 .ci-ap-sub {
   font-size: 0.74rem;
   color: var(--ink-muted, #71717a);
+}
+
+.ci-root button:focus-visible {
+  outline: 2px solid var(--accent-primary, #0f766e);
+  outline-offset: 2px;
 }
 
 @media (max-width: 768px) {
