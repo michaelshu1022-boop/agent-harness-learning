@@ -2,10 +2,9 @@ export const PART3_META = {
   eyebrow: 'PART 03 · 标杆案例深剖',
   title: '03 · 彻底吃透 Pi Agent —— 极简、透明、可自扩展的 Agent Harness',
   lead:
-    '前面我们建立了通用 Agent Harness 的概念、7 步执行链路与从零到一建设方法。本部分以 Mario Zechner 开源的 Pi Agent（原仓库 badlogic/pi-mono，2026 年 4 月起已迁至 earendil-works/pi，npm 作用域同步迁至 @earendil-works/*）为解剖样本：看一个把系统提示与默认工具压缩到极致的“极简派”Harness，如何在透明可控的前提下，通过四层解耦架构、树状会话与热重载扩展演进出完整生产力。',
+    '以 Mario Zechner 开源的 Pi Agent（原 badlogic/pi-mono，2026 年 4 月迁至 earendil-works/pi，npm scope 同步迁至 @earendil-works/*）为解剖样本：看一个把系统提示与默认工具压缩到极致的“极简派”Harness，如何通过四层解耦架构、树状会话与热重载扩展演进出完整生产力。',
   motto: '核心哲学：“改变 Harness 去适应你的工作流，而不是被迫改变工作流去适应一个黑盒产品。”',
-  scopeNotice:
-    '本部分延续全站规范：聚焦架构机制、分层职责、运行链路与工程取舍（不贴完整业务源码，仅在关键节点配 6–15 行极简结构/协议切片辅助理解）；所有事实性描述均标明公开资料来源，并显式区分「公开资料事实」、「教学示例」与「综合归纳」。',
+  scopeNotice: '聚焦四层架构边界、7 步链路映射与工程取舍，关键节点配 6–15 行结构与协议切片辅助拆解。',
 }
 
 // 3.1 Positioning & Four-Layer Architecture

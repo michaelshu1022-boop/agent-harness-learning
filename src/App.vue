@@ -17,6 +17,21 @@ gsap.registerPlugin(ScrollTrigger)
 const appRootRef = ref(null)
 const activeSection = ref('part-1')
 let mm = null
+let resizeObserver = null
+let refreshTimer = null
+let lastDocHeight = 0
+
+const scheduleRefresh = () => {
+  if (refreshTimer) window.clearTimeout(refreshTimer)
+  refreshTimer = window.setTimeout(() => {
+    refreshTimer = null
+    ScrollTrigger.refresh()
+  }, 160)
+}
+
+const handleResize = () => {
+  scheduleRefresh()
+}
 
 onMounted(() => {
   if (!appRootRef.value) return
@@ -33,16 +48,21 @@ onMounted(() => {
       // 1. Reading progress bar scrubbed smoothly across the full document (GPU transform-only)
       const progressEl = document.getElementById('reading-progress-bar')
       if (progressEl) {
-        gsap.to(progressEl, {
-          scaleX: 1,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: document.documentElement,
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: reduceMotion ? false : 0.16,
-          },
-        })
+        gsap.fromTo(
+          progressEl,
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: document.documentElement,
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: reduceMotion ? true : 0.14,
+              invalidateOnRefresh: true,
+            },
+          }
+        )
       }
 
       // 2. Top-to-bottom chapter tracking for sticky TopNav sync
@@ -65,13 +85,14 @@ onMounted(() => {
 
       if (reduceMotion) return
 
-      // 3. Hero staggered entrance (weighty technical-monograph deceleration)
+      // 3. Hero staggered entrance (crisp technical-monograph deceleration)
       gsap.from('.hero-anim', {
-        y: 22,
+        y: 12,
         opacity: 0,
-        duration: 0.72,
-        stagger: 0.075,
-        ease: 'power4.out',
+        duration: 0.48,
+        stagger: 0.035,
+        ease: 'power3.out',
+        overwrite: 'auto',
         clearProps: 'transform,opacity',
       })
 
@@ -141,9 +162,28 @@ onMounted(() => {
       ScrollTrigger.refresh()
     })
   }
+
+  window.addEventListener('resize', handleResize, { passive: true })
+
+  // Keep ScrollTrigger & reading progress bar accurate when interactive tabs/sandboxes resize page height
+  if (typeof ResizeObserver !== 'undefined') {
+    lastDocHeight = appRootRef.value.scrollHeight
+    resizeObserver = new ResizeObserver(() => {
+      if (!appRootRef.value) return
+      const nextHeight = appRootRef.value.scrollHeight
+      if (Math.abs(nextHeight - lastDocHeight) > 8) {
+        lastDocHeight = nextHeight
+        scheduleRefresh()
+      }
+    })
+    resizeObserver.observe(appRootRef.value)
+  }
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+  if (refreshTimer) window.clearTimeout(refreshTimer)
+  if (resizeObserver) resizeObserver.disconnect()
   if (mm) mm.revert()
 })
 </script>
@@ -151,7 +191,7 @@ onUnmounted(() => {
 <template>
   <div ref="appRootRef" class="app-shell">
     <TopNav :active-section="activeSection" />
-    <main>
+    <main class="monograph-main">
       <HeroSection />
       <PartOneConcepts />
       <ExecutionLifecycle />
@@ -171,7 +211,8 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
-main {
+.monograph-main {
   flex: 1;
+  min-width: 0;
 }
 </style>

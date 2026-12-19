@@ -3,6 +3,7 @@ import { ref, computed, nextTick, onUnmounted } from 'vue'
 import gsap from 'gsap'
 import CiteLink from './CiteLink.vue'
 import ExecutionBenchAnatomy from './anatomy/ExecutionBenchAnatomy.vue'
+import ToolIdPairingDemo from './inline/ToolIdPairingDemo.vue'
 import {
   LIFECYCLE_OVERVIEW,
   LIFECYCLE_SCENARIOS,
@@ -179,13 +180,13 @@ onUnmounted(() => {
         <p class="section-lead">{{ LIFECYCLE_OVERVIEW.lead }}</p>
       </header>
 
-      <!-- Golden rule + Scenario prompt asymmetric banner -->
+      <!-- Golden rule + Scenario prompt editorial callout split -->
       <div class="golden-banner reveal-card">
-        <div class="banner-rule">
-          <span class="rule-badge mono">PROPOSE vs DISPOSE</span>
+        <div class="editorial-callout editorial-callout--source banner-rule">
+          <span class="rule-badge mono">PROPOSE vs DISPOSE · 控制分工</span>
           <p>{{ LIFECYCLE_OVERVIEW.goldenRule }}</p>
         </div>
-        <div class="banner-prompt">
+        <div class="editorial-callout banner-prompt">
           <span class="prompt-label mono">贯穿演示样例 · 教学推演</span>
           <p class="prompt-quote">{{ LIFECYCLE_OVERVIEW.scenarioPrompt }}</p>
           <p class="illustration-note">{{ LIFECYCLE_OVERVIEW.illustrationNote }}</p>
@@ -456,6 +457,9 @@ onUnmounted(() => {
             <p class="protocol-compat-note">{{ MESSAGES_PROTOCOL_SNIPPET.protocolNote }}</p>
           </div>
         </div>
+
+        <!-- Inline Micro-Interactive Lab: tool_use.id <-> tool_use_id Pairing Invariant -->
+        <ToolIdPairingDemo />
       </div>
 
       <!-- Compact 7-Step Quick Reference Table -->
@@ -536,19 +540,23 @@ onUnmounted(() => {
 
 .banner-rule,
 .banner-prompt {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 20px 24px;
-  box-shadow: var(--shadow-card);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  padding: 16px 20px;
 }
 
 .banner-rule {
-  border-top: 2.5px solid var(--ink-primary);
+  border-left-color: var(--ink-primary);
 }
 
 .banner-prompt {
-  border-top: 2.5px solid var(--accent-primary);
+  border-left-color: var(--accent-primary);
+  background-color: var(--synthesis-bg);
 }
 
 .rule-badge,
@@ -590,8 +598,10 @@ onUnmounted(() => {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 26px 28px 28px;
-  box-shadow: var(--shadow-elevated);
+  box-shadow: var(--shadow-card);
   margin-bottom: 36px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .flow-board-head {
@@ -830,6 +840,8 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
   background-color: var(--surface-canvas);
   padding: 24px 26px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .inspector-header {
@@ -924,6 +936,12 @@ onUnmounted(() => {
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
   margin-bottom: 20px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.io-cell {
+  min-width: 0;
 }
 
 .io-label {
@@ -938,6 +956,7 @@ onUnmounted(() => {
   font-size: 0.88rem;
   line-height: 1.62;
   color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 .io-arrow {
@@ -952,6 +971,13 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
   gap: 22px;
   align-items: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.inspector-main {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Live messages[] Stack */
@@ -961,6 +987,8 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
   padding: 16px 18px;
   margin-bottom: 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .stack-head {
@@ -1087,6 +1115,7 @@ onUnmounted(() => {
   font-size: 0.84rem;
   line-height: 1.56;
   color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 .detail-heading {
@@ -1124,18 +1153,22 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-/* Scenario & risk side cards */
+/* Scenario & risk side callouts */
 .inspector-side {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .scenario-card {
   background-color: var(--synthesis-bg);
   border: 1px solid var(--synthesis-border);
-  border-radius: var(--radius-md);
-  padding: 18px 20px;
+  border-left: 3px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  min-width: 0;
 }
 
 .scenario-head {
@@ -1186,8 +1219,10 @@ onUnmounted(() => {
 .risk-card {
   background-color: var(--risk-bg);
   border: 1px solid var(--risk-border);
-  border-radius: var(--radius-md);
-  padding: 18px 20px;
+  border-left: 3px solid #be123c;
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  min-width: 0;
 }
 
 .risk-kicker {
@@ -1214,6 +1249,13 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
   background-color: var(--surface-canvas);
   border: 1px solid var(--border-subtle);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.protocol-code-col {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .protocol-head {
@@ -1251,6 +1293,8 @@ onUnmounted(() => {
   font-size: 0.77rem;
   line-height: 1.62;
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -1261,6 +1305,7 @@ onUnmounted(() => {
   border-left: 2.5px solid transparent;
   transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
   white-space: pre;
+  min-width: max-content;
 }
 
 .proto-line.is-lit {
@@ -1294,6 +1339,8 @@ onUnmounted(() => {
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .protocol-note-kicker {
@@ -1314,6 +1361,7 @@ onUnmounted(() => {
   font-size: 0.84rem;
   line-height: 1.62;
   color: var(--ink-secondary);
+  overflow-wrap: anywhere;
 }
 
 .protocol-points strong {
@@ -1326,6 +1374,7 @@ onUnmounted(() => {
   background-color: var(--accent-primary-soft);
   padding: 1px 5px;
   border-radius: 4px;
+  overflow-wrap: anywhere;
 }
 
 .protocol-compat-note {
@@ -1421,16 +1470,35 @@ onUnmounted(() => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .regime-switcher {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .regime-pill {
+    min-height: var(--tap-min);
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 0.77rem;
+  }
+
   .flow-playback {
     width: 100%;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .ctrl-btn {
+    min-height: var(--tap-min);
+    padding: 6px 6px;
+    font-size: 0.76rem;
+  }
+
   .flow-board,
   .step-inspector,
   .protocol-panel {
-    padding: 18px 14px;
+    padding: 16px 14px;
   }
 
   .io-strip {

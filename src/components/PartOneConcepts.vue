@@ -2,6 +2,7 @@
 import { ref, watch, nextTick } from 'vue'
 import gsap from 'gsap'
 import CiteLink from './CiteLink.vue'
+import GuardrailBranchDemo from './inline/GuardrailBranchDemo.vue'
 import { PART1_DEFINITION, PART1_PROBLEMS, PART1_WHY } from '../data/part1Data'
 
 // 'all' | 'source' | 'synthesis'
@@ -19,8 +20,8 @@ const animateDefSources = async () => {
   if (defSourcesRef.value && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     gsap.fromTo(
       defSourcesRef.value,
-      { opacity: 0, y: 12 },
-      { opacity: 1, y: 0, duration: 0.36, ease: 'power4.out' }
+      { opacity: 0, y: 10 },
+      { opacity: 1, y: 0, duration: 0.34, ease: 'power4.out', clearProps: 'transform,opacity' }
     )
   }
 }
@@ -32,7 +33,6 @@ const toggleDefSources = () => {
   }
 }
 
-// Auto-expand primary sources drawer when user explicitly focuses on public sources
 watch(viewFilter, (val) => {
   if (val === 'source' && !showDefSources.value) {
     showDefSources.value = true
@@ -48,24 +48,19 @@ watch(viewFilter, (val) => {
         <span class="section-eyebrow">PART 01 · 概念与缘起</span>
         <h2 class="section-title">Agent Harness 是什么、解决了什么问题、为什么需要它</h2>
         <p class="section-lead">
-          先用 30 秒直觉对比看懂本质，再结合一线团队的一手公开资料相互印证。全章严格区分<strong>公开资料原文观点</strong>与<strong>综合归纳</strong>，可用下方开关按需聚焦。
+          先用直觉边界看清“裸模型”与“装配 Harness 的完整 Agent”的工程分水岭，再深入拆解长程失效机理与一线实证。
         </p>
       </header>
 
-      <!-- Epistemic Legend & Interactive Filter -->
-      <div class="epistemic-toolbar" role="region" aria-label="信息来源区分说明与视图切换">
-        <div class="legend-group">
-          <div class="legend-item">
-            <span class="epistemic-badge epistemic-badge--source">公开资料观点</span>
-            <span class="legend-desc">纪实炭黑锚边 · 来自公开论文、工程博客与官方文档，附原始链接</span>
-          </div>
-          <div class="legend-item">
-            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳</span>
-            <span class="legend-desc">青灰强调面板 · 基于多份公开资料提炼的直觉模型与抽象边界</span>
-          </div>
+      <!-- Quiet inline epistemic reading strip -->
+      <div class="reading-strip" role="region" aria-label="来源视角筛选">
+        <div class="strip-legend">
+          <span class="epistemic-badge epistemic-badge--source">公开资料观点</span>
+          <span class="strip-sep" aria-hidden="true">/</span>
+          <span class="epistemic-badge epistemic-badge--synthesis">综合归纳</span>
         </div>
 
-        <div class="filter-tabs" role="group" aria-label="高亮筛选模式">
+        <div class="filter-tabs" role="group" aria-label="按来源视角高亮筛选">
           <button
             type="button"
             class="filter-btn"
@@ -96,74 +91,69 @@ watch(viewFilter, (val) => {
         </div>
       </div>
 
-      <!-- 1.1 What is Agent Harness (Structure inverted: Intuition first -> Synthesis -> Collapsible Primary Sources) -->
+      <!-- 1.1 What is Agent Harness -->
       <article class="sub-section reveal-card">
         <div class="sub-header">
           <span class="sub-num mono">1.1</span>
           <div>
-            <h3 class="sub-title">Agent Harness 是什么</h3>
-            <p class="sub-desc">先用具体对比建立直觉与边界，再按需展开 5 家一线机构的一手定义做交叉核验。</p>
+            <h3 class="sub-title editorial-h3">Agent Harness 是什么</h3>
+            <p class="sub-desc">先建立直观的心智分工，再对照五家一线团队的一手界定与三代演进边界。</p>
           </div>
         </div>
 
-        <!-- 30-second Intuition Contrast Panel -->
-        <div
-          class="epistemic-card epistemic-card--synthesis intuition-panel"
-          :class="{ 'is-dimmed': isDimmed('synthesis') }"
-        >
-          <div class="card-meta-row">
-            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 30 秒直觉模型</span>
+        <!-- Flowing Intuition Prose -->
+        <div class="prose-column--left mono-prose" :class="{ 'is-dimmed': isDimmed('synthesis') }">
+          <h4 class="editorial-h4">{{ PART1_DEFINITION.intuition.title }}</h4>
+          <p>{{ PART1_DEFINITION.intuition.analogy }}</p>
+        </div>
+
+        <!-- Clean Hairline 2-Column Comparison Figure (de-cardified) -->
+        <div class="wide-figure contrast-figure" :class="{ 'is-dimmed': isDimmed('synthesis') }">
+          <div class="contrast-col contrast-col--bare">
+            <div class="contrast-head">
+              <strong>{{ PART1_DEFINITION.intuition.bareModel.label }}</strong>
+              <span class="contrast-tag contrast-tag--muted">
+                {{ PART1_DEFINITION.intuition.bareModel.tag }}
+              </span>
+            </div>
+            <ul class="contrast-list">
+              <li v-for="(pt, idx) in PART1_DEFINITION.intuition.bareModel.points" :key="idx">
+                {{ pt }}
+              </li>
+            </ul>
           </div>
-          <h4 class="synthesis-title">{{ PART1_DEFINITION.intuition.title }}</h4>
-          <p class="intuition-analogy">{{ PART1_DEFINITION.intuition.analogy }}</p>
 
-          <div class="contrast-two-col">
-            <div class="contrast-box contrast-box--bare">
-              <div class="contrast-box-head">
-                <strong>{{ PART1_DEFINITION.intuition.bareModel.label }}</strong>
-                <span class="contrast-tag contrast-tag--muted">
-                  {{ PART1_DEFINITION.intuition.bareModel.tag }}
-                </span>
-              </div>
-              <ul class="contrast-list">
-                <li v-for="(pt, idx) in PART1_DEFINITION.intuition.bareModel.points" :key="idx">
-                  {{ pt }}
-                </li>
-              </ul>
+          <div class="contrast-col contrast-col--harness">
+            <div class="contrast-head">
+              <strong>{{ PART1_DEFINITION.intuition.withHarness.label }}</strong>
+              <span class="contrast-tag contrast-tag--accent">
+                {{ PART1_DEFINITION.intuition.withHarness.tag }}
+              </span>
             </div>
-
-            <div class="contrast-box contrast-box--harness">
-              <div class="contrast-box-head">
-                <strong>{{ PART1_DEFINITION.intuition.withHarness.label }}</strong>
-                <span class="contrast-tag contrast-tag--accent">
-                  {{ PART1_DEFINITION.intuition.withHarness.tag }}
-                </span>
-              </div>
-              <ul class="contrast-list">
-                <li v-for="(pt, idx) in PART1_DEFINITION.intuition.withHarness.points" :key="idx">
-                  {{ pt }}
-                </li>
-              </ul>
-            </div>
+            <ul class="contrast-list">
+              <li v-for="(pt, idx) in PART1_DEFINITION.intuition.withHarness.points" :key="idx">
+                {{ pt }}
+              </li>
+            </ul>
           </div>
         </div>
 
-        <!-- Synthesis: 3 Mental Boundaries -->
+        <!-- Left-bordered Editorial Callout: 3 Mental Boundaries -->
         <div
-          class="epistemic-card epistemic-card--synthesis synthesis-block"
+          class="editorial-callout synthesis-callout"
           :class="{ 'is-dimmed': isDimmed('synthesis') }"
         >
-          <div class="card-meta-row">
-            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳</span>
+          <div class="callout-meta">
+            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 核心边界</span>
           </div>
-          <h4 class="synthesis-title">{{ PART1_DEFINITION.synthesis.title }}</h4>
-          <p class="synthesis-lead">{{ PART1_DEFINITION.synthesis.lead }}</p>
+          <h4 class="callout-title">{{ PART1_DEFINITION.synthesis.title }}</h4>
+          <p class="callout-lead">{{ PART1_DEFINITION.synthesis.lead }}</p>
 
-          <div class="synthesis-divider-list">
+          <div class="editorial-list boundary-list">
             <div
               v-for="(point, pIdx) in PART1_DEFINITION.synthesis.points"
               :key="point.label"
-              class="synthesis-divider-row"
+              class="editorial-row"
             >
               <div class="row-label-col">
                 <span class="row-idx mono">0{{ pIdx + 1 }}</span>
@@ -174,16 +164,19 @@ watch(viewFilter, (val) => {
           </div>
         </div>
 
-        <!-- Collapsible Primary Source Verification Drawer -->
-        <div class="sources-drawer" :class="{ 'is-dimmed': isDimmed('source') }">
+        <!-- Collapsible Primary Source Verification (Editorial Marginalia) -->
+        <div
+          class="editorial-callout editorial-callout--source sources-drawer"
+          :class="{ 'is-dimmed': isDimmed('source') }"
+        >
           <div class="sources-drawer-bar">
             <div class="drawer-bar-copy">
               <div class="drawer-badge-row">
-                <span class="epistemic-badge epistemic-badge--source">一手出处核验区</span>
+                <span class="epistemic-badge epistemic-badge--source">一手出处核验</span>
                 <span class="mono drawer-count">5 家机构原始界定</span>
               </div>
               <p class="drawer-hint">
-                LangChain、Microsoft Learn、Martin Fowler (Thoughtworks)、Databricks 与 arXiv 70 项目实证调研如何各自界定 Harness？点击展开逐条核验。
+                LangChain、Microsoft Learn、Martin Fowler (Thoughtworks)、Databricks 与 arXiv 70 项目调研各自如何界定 Harness？
               </p>
             </div>
             <button
@@ -196,26 +189,26 @@ watch(viewFilter, (val) => {
             </button>
           </div>
 
-          <div v-if="showDefSources" ref="defSourcesRef" class="source-cards-grid drawer-cards-grid">
+          <div v-if="showDefSources" ref="defSourcesRef" class="editorial-list drawer-list">
             <div
               v-for="item in PART1_DEFINITION.sources"
               :key="item.sourceId"
-              class="epistemic-card epistemic-card--source"
+              class="source-row"
             >
-              <div class="card-meta-row">
+              <div class="source-row-head">
+                <h4 class="source-row-title">{{ item.claimTitle }}</h4>
                 <CiteLink :source-id="item.sourceId" />
               </div>
-              <h4 class="card-title">{{ item.claimTitle }}</h4>
-              <p class="card-body">{{ item.quoteSummary }}</p>
+              <p class="source-row-body">{{ item.quoteSummary }}</p>
             </div>
           </div>
         </div>
 
-        <!-- Comparison table (Correctly tagged as synthesis with source references) -->
-        <div class="table-section" :class="{ 'is-dimmed': isDimmed('synthesis') }">
+        <!-- Comparison table -->
+        <div class="wide-figure table-section" :class="{ 'is-dimmed': isDimmed('synthesis') }">
           <div class="table-header-row">
             <h4 class="table-title">演进对照：Prompt Engineering → Context Engineering → Harness Engineering</h4>
-            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 附参考来源</span>
+            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 附来源</span>
           </div>
           <div class="study-table-wrap">
             <table class="study-table">
@@ -251,21 +244,45 @@ watch(viewFilter, (val) => {
         </div>
       </article>
 
-      <!-- 1.2 What problems does it solve -->
+      <!-- 1.2 What problems does it solve (Enriched Monograph Prose + GuardrailBranchDemo) -->
       <article class="sub-section reveal-card">
         <div class="sub-header">
           <span class="sub-num mono">1.2</span>
           <div>
-            <h3 class="sub-title">它解决了什么问题</h3>
-            <p class="sub-desc">没有良好 Harness 时，哪怕使用前沿模型，在实际任务里也会反复撞上哪些墙？</p>
+            <h3 class="sub-title editorial-h3">它解决了什么问题</h3>
+            <p class="sub-desc">前沿模型在真实长程与生产任务里反复撞上的机制性瓶颈，以及确定性护栏的破局方式。</p>
           </div>
         </div>
 
-        <!-- 3-step Micro Contrast: Bare Model Failure vs Harness Recovery -->
-        <div
-          class="epistemic-card epistemic-card--synthesis mini-contrast-card"
-          :class="{ 'is-dimmed': isDimmed('synthesis') }"
-        >
+        <!-- Enriched Flowing Technical Prose on Long-running Failures, Context Rot & Deterministic Control -->
+        <div class="prose-column--left deep-prose-stack" :class="{ 'is-dimmed': isDimmed('source') }">
+          <div
+            v-for="(block, bIdx) in PART1_PROBLEMS.deepProse"
+            :key="bIdx"
+            class="prose-block"
+          >
+            <div class="prose-block-head">
+              <h4 class="editorial-h4">{{ block.heading }}</h4>
+              <div class="cite-row">
+                <CiteLink
+                  v-for="sid in block.sourceIds"
+                  :key="sid"
+                  :source-id="sid"
+                  compact
+                />
+              </div>
+            </div>
+            <p class="prose-para">{{ block.body }}</p>
+          </div>
+        </div>
+
+        <!-- Inline Micro-Interactive Lab: Pre-Tool Policy Gate & Pre-Completion Verifier Gate -->
+        <div class="wide-figure">
+          <GuardrailBranchDemo />
+        </div>
+
+        <!-- 3-step Micro Contrast (Hairline figure, de-cardified) -->
+        <div class="wide-figure mini-contrast-figure" :class="{ 'is-dimmed': isDimmed('synthesis') }">
           <div class="mini-contrast-head">
             <div>
               <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 3 步现场对照</span>
@@ -293,20 +310,20 @@ watch(viewFilter, (val) => {
           </div>
         </div>
 
-        <div class="block-label-row">
-          <span class="epistemic-badge epistemic-badge--source">公开资料观点</span>
-          <span class="block-label-hint">一线工程团队在真实长程与生产场景中记录的高频失效模式</span>
+        <!-- De-cardified Hairline Editorial List of Production Failure Modes -->
+        <div class="block-label-row" :class="{ 'is-dimmed': isDimmed('source') }">
+          <span class="epistemic-badge epistemic-badge--source">公开资料实录</span>
+          <span class="block-label-hint">一线工程团队在长程与生产场景中归档的四类高频失效模式</span>
         </div>
 
-        <div class="problem-grid stagger-group">
+        <div class="problem-columns stagger-group" :class="{ 'is-dimmed': isDimmed('source') }">
           <div
             v-for="group in PART1_PROBLEMS.sources"
             :key="group.category"
-            class="epistemic-card epistemic-card--source stagger-item"
-            :class="{ 'is-dimmed': isDimmed('source') }"
+            class="problem-entry stagger-item"
           >
-            <div class="card-meta-row card-meta-row--split">
-              <h4 class="card-title">{{ group.category }}</h4>
+            <div class="entry-head">
+              <h4 class="entry-title">{{ group.category }}</h4>
               <div class="cite-row">
                 <CiteLink
                   v-for="sid in group.sourceIds"
@@ -322,15 +339,16 @@ watch(viewFilter, (val) => {
           </div>
         </div>
 
+        <!-- Left-bordered Synthesis Callout: 4 Structural Contradictions -->
         <div
-          class="epistemic-card epistemic-card--synthesis synthesis-block"
+          class="editorial-callout synthesis-callout"
           :class="{ 'is-dimmed': isDimmed('synthesis') }"
         >
-          <div class="card-meta-row">
-            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳</span>
+          <div class="callout-meta">
+            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 根因抽象</span>
           </div>
-          <h4 class="synthesis-title">{{ PART1_PROBLEMS.synthesis.title }}</h4>
-          <p class="synthesis-lead">{{ PART1_PROBLEMS.synthesis.lead }}</p>
+          <h4 class="callout-title">{{ PART1_PROBLEMS.synthesis.title }}</h4>
+          <p class="callout-lead">{{ PART1_PROBLEMS.synthesis.lead }}</p>
 
           <div class="contradictions-grid">
             <div
@@ -353,22 +371,21 @@ watch(viewFilter, (val) => {
         <div class="sub-header">
           <span class="sub-num mono">1.3</span>
           <div>
-            <h3 class="sub-title">为什么需要它</h3>
-            <p class="sub-desc">模型越来越强，为什么业界反而越来越重视 Harness 工程？</p>
+            <h3 class="sub-title editorial-h3">为什么需要它</h3>
+            <p class="sub-desc">模型越来越强，为什么一线工程团队反而将主要杠杆投向 Harness 工程？</p>
           </div>
         </div>
 
-        <div class="block-label-row">
-          <span class="epistemic-badge epistemic-badge--source">公开资料实证与论据</span>
-          <span class="block-label-hint">实测数据与工程复盘结论（均附来源，无虚构数据）</span>
+        <div class="block-label-row" :class="{ 'is-dimmed': isDimmed('source') }">
+          <span class="epistemic-badge epistemic-badge--source">公开实证数据</span>
+          <span class="block-label-hint">均来自一手工程复盘与公开论文，无虚构数据</span>
         </div>
 
-        <!-- Stitch Asymmetric Empirical Bento (Replaces banned 3-equal-column row) -->
-        <div class="metrics-bento stagger-group">
+        <!-- Asymmetric Empirical Specimen Bento (1.25fr / 1fr) -->
+        <div class="specimen-bento stagger-group" :class="{ 'is-dimmed': isDimmed('source') }">
           <div
             v-if="PART1_WHY.metrics[0]"
-            class="epistemic-card epistemic-card--source metric-card metric-card--featured stagger-item"
-            :class="{ 'is-dimmed': isDimmed('source') }"
+            class="metric-tile metric-tile--featured stagger-item"
           >
             <div class="metric-top">
               <span class="metric-delta mono">{{ PART1_WHY.metrics[0].delta }}</span>
@@ -383,8 +400,7 @@ watch(viewFilter, (val) => {
             <div
               v-for="m in PART1_WHY.metrics.slice(1)"
               :key="m.label"
-              class="epistemic-card epistemic-card--source metric-card stagger-item"
-              :class="{ 'is-dimmed': isDimmed('source') }"
+              class="metric-tile stagger-item"
             >
               <div class="metric-top">
                 <span class="metric-delta mono">{{ m.delta }}</span>
@@ -397,31 +413,32 @@ watch(viewFilter, (val) => {
           </div>
         </div>
 
-        <div class="arguments-grid stagger-group">
+        <!-- De-cardified Hairline Editorial Rows for Source Arguments -->
+        <div class="editorial-list arguments-list stagger-group" :class="{ 'is-dimmed': isDimmed('source') }">
           <div
             v-for="arg in PART1_WHY.sourceArguments"
             :key="arg.sourceId"
-            class="epistemic-card epistemic-card--source stagger-item"
-            :class="{ 'is-dimmed': isDimmed('source') }"
+            class="arg-row stagger-item"
           >
-            <div class="card-meta-row">
+            <div class="arg-left">
               <CiteLink :source-id="arg.sourceId" />
+              <h4 class="arg-title">{{ arg.title }}</h4>
             </div>
-            <h4 class="card-title">{{ arg.title }}</h4>
-            <p class="card-body">{{ arg.body }}</p>
+            <p class="arg-body">{{ arg.body }}</p>
           </div>
         </div>
 
+        <!-- Closing Synthesis Callout -->
         <div
-          class="epistemic-card epistemic-card--synthesis synthesis-block"
+          class="editorial-callout synthesis-callout"
           :class="{ 'is-dimmed': isDimmed('synthesis') }"
         >
-          <div class="card-meta-row">
-            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳</span>
+          <div class="callout-meta">
+            <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 工程结论</span>
           </div>
-          <h4 class="synthesis-title">{{ PART1_WHY.synthesis.title }}</h4>
+          <h4 class="callout-title">{{ PART1_WHY.synthesis.title }}</h4>
 
-          <div class="takeaways-list">
+          <div class="editorial-list takeaways-list">
             <div
               v-for="(t, idx) in PART1_WHY.synthesis.takeaways"
               :key="t.heading"
@@ -441,54 +458,48 @@ watch(viewFilter, (val) => {
 </template>
 
 <style scoped>
-.epistemic-toolbar {
+/* Quiet inline reading strip (replaces bulky toolbar card) */
+.reading-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 18px 22px;
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  margin-bottom: 48px;
+  gap: 12px 18px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: clamp(2.2rem, 4.5vw, 3.4rem);
 }
 
-.legend-group {
-  display: flex;
-  flex-direction: column;
+.strip-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
-.legend-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.legend-desc {
-  font-size: 0.84rem;
+.strip-sep {
   color: var(--ink-muted);
+  font-size: 0.85rem;
 }
 
 .filter-tabs {
   display: inline-flex;
-  padding: 4px;
+  padding: 3px;
   border-radius: var(--radius-sm);
   background-color: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
-  gap: 4px;
+  gap: 3px;
+  max-width: 100%;
 }
 
 .filter-btn {
   border: none;
   background: transparent;
   min-height: 40px;
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-radius: 6px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 500;
   color: var(--ink-secondary);
 }
@@ -501,16 +512,21 @@ watch(viewFilter, (val) => {
   background-color: var(--surface-card);
   color: var(--ink-primary);
   font-weight: 600;
-  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.08);
+  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.08);
 }
 
 .filter-btn--synthesis.is-active {
   color: var(--accent-primary);
 }
 
+.is-dimmed {
+  opacity: 0.24;
+  transition: opacity 0.24s ease;
+}
+
 /* Sub-sections */
 .sub-section {
-  margin-bottom: clamp(3rem, 6vw, 4.5rem);
+  margin-bottom: clamp(3.2rem, 6vw, 4.8rem);
 }
 
 .sub-section:last-child {
@@ -522,7 +538,7 @@ watch(viewFilter, (val) => {
   align-items: flex-start;
   gap: 16px;
   margin-bottom: 24px;
-  padding-bottom: 16px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -539,11 +555,13 @@ watch(viewFilter, (val) => {
   font-size: 0.84rem;
   font-weight: 600;
   margin-top: 2px;
+  flex-shrink: 0;
 }
 
 .sub-title {
-  font-size: clamp(1.28rem, 2vw, 1.52rem);
+  font-size: clamp(1.28rem, 2vw, 1.54rem);
   font-weight: 700;
+  margin-top: 0;
   margin-bottom: 4px;
 }
 
@@ -552,56 +570,75 @@ watch(viewFilter, (val) => {
   color: var(--ink-muted);
 }
 
-.block-label-row {
+.mono-prose {
+  max-width: 68ch;
+  margin-bottom: 20px;
+}
+
+.mono-prose h4,
+.prose-block-head h4 {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin: 0 0 8px;
+}
+
+.mono-prose p,
+.prose-para {
+  font-size: 0.96rem;
+  line-height: 1.84;
+  color: var(--ink-secondary);
+}
+
+/* Flowing Deep Prose Stack in 1.2 */
+.deep-prose-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 68ch;
+  margin-bottom: 24px;
+}
+
+.prose-block-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 6px;
 }
 
-.block-label-hint {
-  font-size: 0.84rem;
-  color: var(--ink-muted);
+.prose-block-head h4 {
+  margin-bottom: 0;
 }
 
-/* 1.1 Intuition contrast panel */
-.intuition-panel {
-  border-radius: var(--radius-lg);
-  padding: 28px 30px;
-  margin-bottom: 20px;
-}
-
-.intuition-analogy {
-  font-size: 0.95rem;
-  line-height: 1.8;
-  color: var(--ink-secondary);
-  max-width: var(--measure-prose);
-  margin-bottom: 20px;
-}
-
-.contrast-two-col {
+/* De-cardified 2-Column Hairline Contrast Figure */
+.contrast-figure {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 24px;
+  max-width: 100%;
+  margin: 0 0 24px;
+  padding: 20px 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.contrast-box {
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 18px 20px;
+.contrast-col {
+  min-width: 0;
+  padding-top: 12px;
 }
 
-.contrast-box--bare {
-  border-top: 2.5px solid var(--ink-muted);
+.contrast-col--bare {
+  border-top: 2px solid var(--ink-muted);
 }
 
-.contrast-box--harness {
-  border-top: 2.5px solid var(--accent-primary);
+.contrast-col--harness {
+  border-top: 2px solid var(--accent-primary);
 }
 
-.contrast-box-head {
+.contrast-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -610,9 +647,9 @@ watch(viewFilter, (val) => {
   margin-bottom: 12px;
 }
 
-.contrast-box-head strong {
+.contrast-head strong {
   font-family: var(--font-display);
-  font-size: 0.96rem;
+  font-size: 0.98rem;
   color: var(--ink-primary);
 }
 
@@ -643,8 +680,8 @@ watch(viewFilter, (val) => {
 .contrast-list li {
   position: relative;
   padding-left: 15px;
-  font-size: 0.89rem;
-  line-height: 1.68;
+  font-size: 0.9rem;
+  line-height: 1.72;
   color: var(--ink-secondary);
 }
 
@@ -659,25 +696,92 @@ watch(viewFilter, (val) => {
   background-color: var(--ink-muted);
 }
 
-.contrast-box--harness .contrast-list li::before {
+.contrast-col--harness .contrast-list li::before {
   background-color: var(--accent-primary);
 }
 
-/* Collapsible primary sources verification drawer */
-.sources-drawer {
-  margin-top: 22px;
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-top: 2.5px solid var(--ink-primary);
-  border-radius: var(--radius-lg);
+/* Left-bordered Editorial Callout (replaces boxed synthesis cards) */
+.synthesis-callout {
+  margin-top: 24px;
   padding: 20px 24px;
-  box-shadow: var(--shadow-card);
-  transition: opacity 0.24s ease;
+  border-left: 3px solid var(--accent-primary);
+  background-color: var(--synthesis-bg);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.sources-drawer.is-dimmed,
-.table-section.is-dimmed {
-  opacity: 0.22;
+.callout-meta {
+  margin-bottom: 10px;
+}
+
+.callout-title {
+  font-family: var(--font-display);
+  font-size: 1.14rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin: 0 0 8px;
+}
+
+.callout-lead {
+  font-size: 0.94rem;
+  line-height: 1.8;
+  color: var(--ink-secondary);
+  max-width: 68ch;
+  margin-bottom: 18px;
+}
+
+.boundary-list,
+.takeaways-list,
+.drawer-list,
+.arguments-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.editorial-row {
+  display: grid;
+  grid-template-columns: minmax(175px, 0.34fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--synthesis-border);
+}
+
+.row-label-col {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.row-idx {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.point-label {
+  font-size: 0.92rem;
+  color: var(--ink-primary);
+}
+
+.point-text {
+  font-size: 0.9rem;
+  line-height: 1.74;
+  color: var(--ink-secondary);
+}
+
+/* Collapsible Primary Sources Marginalia */
+.sources-drawer {
+  margin-top: 22px;
+  padding: 18px 22px;
+  border-left: 3px solid var(--ink-primary);
+  background-color: var(--surface-card);
+  border-top: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .sources-drawer-bar {
@@ -685,11 +789,12 @@ watch(viewFilter, (val) => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
 }
 
 .drawer-bar-copy {
-  flex: 1 1 420px;
+  flex: 1 1 380px;
+  min-width: 0;
 }
 
 .drawer-badge-row {
@@ -697,7 +802,7 @@ watch(viewFilter, (val) => {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
 }
 
 .drawer-count {
@@ -714,12 +819,12 @@ watch(viewFilter, (val) => {
 
 .drawer-toggle-btn {
   min-height: var(--tap-min);
-  padding: 9px 18px;
+  padding: 9px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -729,119 +834,42 @@ watch(viewFilter, (val) => {
   border-color: var(--ink-primary);
 }
 
-.drawer-cards-grid {
-  margin-top: 20px;
-  margin-bottom: 0;
-  padding-top: 20px;
+.drawer-list {
+  margin-top: 16px;
+}
+
+.source-row {
+  padding: 14px 0;
   border-top: 1px solid var(--border-subtle);
 }
 
-/* Source cards: 2-column grid (avoids 3-equal-column generic layout) */
-.source-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 22px;
-}
-
-.source-cards-grid > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
-.card-meta-row {
+.source-row-head {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.card-meta-row--split {
-  justify-content: space-between;
   flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 14px;
+  margin-bottom: 6px;
 }
 
-.card-title {
+.source-row-title {
   font-family: var(--font-display);
-  font-size: 1.04rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: var(--ink-primary);
-  margin-bottom: 8px;
-  line-height: 1.42;
 }
 
-.card-meta-row--split .card-title {
-  margin-bottom: 0;
-}
-
-.card-body {
-  font-size: 0.92rem;
+.source-row-body {
+  font-size: 0.9rem;
   line-height: 1.76;
   color: var(--ink-secondary);
+  max-width: 72ch;
 }
 
-/* Synthesis callouts with border-top divider rows */
-.synthesis-block {
-  margin-top: 20px;
-  border-radius: var(--radius-lg);
-  padding: 28px 30px;
-}
-
-.synthesis-title {
-  font-family: var(--font-display);
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-  margin-bottom: 10px;
-}
-
-.synthesis-lead {
-  font-size: 0.95rem;
-  line-height: 1.8;
-  color: var(--ink-secondary);
-  max-width: var(--measure-prose);
-  margin-bottom: 22px;
-}
-
-.synthesis-divider-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.synthesis-divider-row {
-  display: grid;
-  grid-template-columns: minmax(180px, 0.34fr) minmax(0, 1fr);
-  gap: 16px;
-  padding: 16px 0;
-  border-top: 1px solid var(--synthesis-border);
-}
-
-.row-label-col {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.row-idx {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--accent-primary);
-}
-
-.point-label {
-  font-size: 0.92rem;
-  color: var(--ink-primary);
-}
-
-.point-text {
-  font-size: 0.9rem;
-  line-height: 1.74;
-  color: var(--ink-secondary);
-}
-
-/* Table section */
+/* Tables */
 .table-section {
-  margin-top: 28px;
-  transition: opacity 0.24s ease;
+  max-width: 100%;
+  margin: 28px 0 0;
 }
 
 .table-header-row {
@@ -850,7 +878,7 @@ watch(viewFilter, (val) => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .table-title {
@@ -866,11 +894,12 @@ watch(viewFilter, (val) => {
   gap: 6px;
 }
 
-/* 1.2 Micro Contrast: Bare Model Failure vs Harness Recovery */
-.mini-contrast-card {
-  border-radius: var(--radius-lg);
-  padding: 24px 26px;
-  margin-bottom: 26px;
+/* 1.2 3-step Micro Contrast Figure */
+.mini-contrast-figure {
+  max-width: 100%;
+  padding: 20px 0 8px;
+  border-top: 1px solid var(--border-subtle);
+  margin: 24px 0 28px;
 }
 
 .mini-contrast-head {
@@ -879,24 +908,25 @@ watch(viewFilter, (val) => {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .mini-contrast-title {
   font-family: var(--font-display);
-  font-size: 1.08rem;
+  font-size: 1.06rem;
   font-weight: 700;
   color: var(--ink-primary);
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .mini-contrast-scenario {
   font-size: 0.78rem;
   color: var(--ink-secondary);
-  background-color: var(--surface-card);
-  border: 1px solid var(--synthesis-border);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
   padding: 5px 11px;
   border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
 }
 
 .mini-steps-list {
@@ -907,9 +937,9 @@ watch(viewFilter, (val) => {
 .mini-step-row {
   display: grid;
   grid-template-columns: 138px repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
   padding: 14px 0;
-  border-top: 1px solid var(--synthesis-border);
+  border-top: 1px solid var(--border-subtle);
   align-items: start;
 }
 
@@ -917,30 +947,31 @@ watch(viewFilter, (val) => {
   font-size: 0.79rem;
   font-weight: 600;
   color: var(--ink-primary);
-  padding-top: 6px;
+  padding-top: 4px;
 }
 
 .mini-step-cell {
+  min-width: 0;
+  padding: 10px 14px;
+  border-left: 2.5px solid var(--border-strong);
   background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 11px 14px;
 }
 
 .mini-step-cell--bare {
   background-color: var(--risk-bg);
-  border-color: var(--risk-border);
+  border-left-color: #be123c;
 }
 
 .mini-step-cell--harness {
-  border-color: var(--synthesis-border);
+  background-color: var(--synthesis-bg);
+  border-left-color: var(--accent-primary);
 }
 
 .mini-step-cell p {
   font-size: 0.87rem;
-  line-height: 1.64;
+  line-height: 1.66;
   color: var(--ink-secondary);
-  margin-top: 6px;
+  margin-top: 5px;
 }
 
 .mini-step-cell--bare p {
@@ -961,30 +992,63 @@ watch(viewFilter, (val) => {
 }
 
 .cell-pill--ok {
-  background-color: var(--accent-primary-soft);
+  background-color: rgba(15, 118, 110, 0.12);
   color: var(--accent-primary);
-  border: 1px solid var(--accent-primary-border);
 }
 
-/* Problems */
-.problem-grid {
+.block-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.block-label-hint {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+/* Hairline 2-column Problem Entries (de-cardified) */
+.problem-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 22px;
+  gap: 24px 32px;
+  margin-bottom: 24px;
+}
+
+.problem-entry {
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1.5px solid var(--ink-primary);
+}
+
+.entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.entry-title {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ink-primary);
 }
 
 .bullet-list {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  margin-top: 12px;
+  gap: 9px;
 }
 
 .bullet-list li {
   position: relative;
-  padding-left: 16px;
-  font-size: 0.91rem;
+  padding-left: 15px;
+  font-size: 0.9rem;
   line-height: 1.72;
   color: var(--ink-secondary);
 }
@@ -1004,14 +1068,15 @@ watch(viewFilter, (val) => {
 .contradictions-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px 28px;
-  padding-top: 18px;
+  gap: 18px 28px;
+  padding-top: 16px;
   border-top: 1px solid var(--synthesis-border);
 }
 
 .contradiction-item {
   display: flex;
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
 }
 
 .contradiction-num {
@@ -1019,10 +1084,11 @@ watch(viewFilter, (val) => {
   font-weight: 600;
   color: var(--accent-primary);
   padding-top: 2px;
+  flex-shrink: 0;
 }
 
 .contradiction-axis {
-  margin: 0 0 6px;
+  margin: 0 0 5px;
   font-family: var(--font-display);
   font-size: 0.95rem;
   font-weight: 700;
@@ -1035,30 +1101,37 @@ watch(viewFilter, (val) => {
   color: var(--ink-secondary);
 }
 
-/* Stitch Asymmetric Empirical Bento (1.25fr / 1fr) */
-.metrics-bento {
+/* 1.3 Asymmetric Empirical Specimen Bento */
+.specimen-bento {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 18px;
-  margin-bottom: 20px;
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
 .metrics-stack {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  min-width: 0;
 }
 
-.metric-card {
+.metric-tile {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding: 20px 22px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-top: 2px solid var(--ink-primary);
+  min-width: 0;
 }
 
-.metric-card--featured {
+.metric-tile--featured {
   justify-content: space-between;
-  padding: 28px 30px;
-  border-radius: var(--radius-lg);
+  padding: 26px 28px;
+  border-top-color: var(--accent-primary);
 }
 
 .metric-top {
@@ -1070,67 +1143,92 @@ watch(viewFilter, (val) => {
 }
 
 .metric-delta {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--accent-primary);
   background-color: var(--accent-primary-soft);
   border: 1px solid var(--accent-primary-border);
-  padding: 3px 10px;
+  padding: 2px 9px;
   border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 
 .metric-value {
-  font-size: clamp(1.38rem, 2.2vw, 1.7rem);
+  font-size: clamp(1.36rem, 2.2vw, 1.66rem);
   font-weight: 600;
   color: var(--ink-primary);
   letter-spacing: -0.025em;
 }
 
 .metric-value--lg {
-  font-size: clamp(2rem, 3.2vw, 2.75rem);
+  font-size: clamp(1.95rem, 3.2vw, 2.68rem);
   color: var(--accent-primary);
-  margin: 8px 0 4px;
+  margin: 6px 0 4px;
 }
 
 .metric-label {
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: var(--ink-primary);
 }
 
 .metric-detail {
   font-size: 0.89rem;
-  line-height: 1.7;
+  line-height: 1.72;
   color: var(--ink-secondary);
 }
 
-.arguments-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 22px;
+/* Hairline Editorial List for Source Arguments */
+.arguments-list {
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.takeaways-list {
+.arg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+  gap: 14px 28px;
+  padding: 18px 0;
+  border-top: 1px solid var(--border-subtle);
+  align-items: start;
+}
+
+.arg-left {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.arg-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.44;
+}
+
+.arg-body {
+  font-size: 0.91rem;
+  line-height: 1.78;
+  color: var(--ink-secondary);
 }
 
 .takeaway-row {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-  padding: 16px 0;
+  gap: 12px;
+  padding: 14px 0;
   border-top: 1px solid var(--synthesis-border);
 }
 
 .takeaway-heading {
   display: block;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   color: var(--ink-primary);
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 .takeaway-body {
@@ -1140,22 +1238,21 @@ watch(viewFilter, (val) => {
 }
 
 @media (max-width: 900px) {
-  .metrics-bento {
+  .specimen-bento {
     grid-template-columns: 1fr;
   }
 
-  .mini-step-row {
+  .mini-step-row,
+  .arg-row {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 768px) {
-  .contrast-two-col,
-  .source-cards-grid,
-  .problem-grid,
+  .contrast-figure,
+  .problem-columns,
   .contradictions-grid,
-  .arguments-grid,
-  .synthesis-divider-row {
+  .editorial-row {
     grid-template-columns: 1fr;
   }
 
@@ -1167,18 +1264,20 @@ watch(viewFilter, (val) => {
 
   .filter-btn {
     min-height: var(--tap-min);
-    padding: 6px 8px;
-    font-size: 0.8rem;
+    padding: 6px 6px;
+    font-size: 0.78rem;
   }
 
   .drawer-toggle-btn {
     width: 100%;
   }
 
-  .intuition-panel,
-  .synthesis-block,
-  .mini-contrast-card,
+  .synthesis-callout,
   .sources-drawer {
+    padding: 16px 15px;
+  }
+
+  .metric-tile--featured {
     padding: 20px 18px;
   }
 }

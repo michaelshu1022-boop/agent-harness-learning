@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 
 defineProps({
   activeSection: {
@@ -23,20 +23,31 @@ const navItems = [
 const closeMobileMenu = () => {
   mobileMenuOpen.value = false
 }
+
+const handleKeydown = (event) => {
+  if (event.key === 'Escape' && mobileMenuOpen.value) {
+    closeMobileMenu()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+})
 </script>
 
 <template>
   <header class="top-nav">
-    <div class="progress-track" aria-hidden="true">
-      <div id="reading-progress-bar" class="progress-fill"></div>
-    </div>
     <div class="container nav-inner">
       <a href="#top" class="brand" @click="closeMobileMenu">
-        <span class="brand-mark mono">AH</span>
+        <span class="brand-mark mono" aria-hidden="true">AH</span>
         <span class="brand-text">Agent Harness 学习指南</span>
       </a>
 
-      <!-- Desktop Navigation -->
+      <!-- Desktop Navigation: Book-like airy running header -->
       <nav class="nav-links nav-links--desktop" aria-label="章节导航">
         <a
           v-for="item in navItems"
@@ -44,13 +55,14 @@ const closeMobileMenu = () => {
           :href="`#${item.id}`"
           class="nav-link"
           :class="{ 'is-active': activeSection === item.id }"
+          :aria-current="activeSection === item.id ? 'location' : undefined"
         >
           <span class="nav-num mono">{{ item.num }}</span>
-          <span>{{ item.label }}</span>
+          <span class="nav-label">{{ item.label }}</span>
         </a>
       </nav>
 
-      <!-- Mobile Labeled Menu Toggle (Stitch Responsive Standard >= 44px) -->
+      <!-- Mobile Labeled Menu Toggle (Responsive Standard >= 44px) -->
       <button
         type="button"
         class="mobile-menu-btn"
@@ -63,7 +75,12 @@ const closeMobileMenu = () => {
       </button>
     </div>
 
-    <!-- Mobile Clean Slide-Down Drawer -->
+    <!-- Crisp 2.5px Deep Studio Teal reading progress line along bottom hairline -->
+    <div class="progress-track" aria-hidden="true">
+      <div id="reading-progress-bar" class="progress-fill"></div>
+    </div>
+
+    <!-- Mobile Clean Slide-Down Chapter Drawer -->
     <nav
       v-if="mobileMenuOpen"
       id="mobile-nav-drawer"
@@ -77,6 +94,7 @@ const closeMobileMenu = () => {
           :href="`#${item.id}`"
           class="mobile-nav-link"
           :class="{ 'is-active': activeSection === item.id }"
+          :aria-current="activeSection === item.id ? 'location' : undefined"
           @click="closeMobileMenu"
         >
           <span class="nav-num mono">{{ item.num }}</span>
@@ -93,19 +111,21 @@ const closeMobileMenu = () => {
   top: 0;
   z-index: 40;
   min-height: var(--header-height);
-  background-color: rgba(249, 250, 251, 0.88);
-  backdrop-filter: blur(14px);
+  background-color: rgba(249, 250, 251, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .progress-track {
   position: absolute;
-  top: 0;
+  bottom: -1px;
   left: 0;
   right: 0;
-  height: 2px;
-  background-color: transparent;
+  height: 2.5px;
+  background-color: rgba(24, 24, 27, 0.05);
   overflow: hidden;
+  pointer-events: none;
 }
 
 .progress-fill {
@@ -122,54 +142,61 @@ const closeMobileMenu = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-height: var(--tap-min);
   color: var(--ink-primary);
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.96rem;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: 0.93rem;
+  letter-spacing: -0.015em;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.brand:hover {
+  color: var(--accent-primary);
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  background-color: var(--ink-primary);
-  color: var(--surface-canvas);
-  font-size: 0.74rem;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-left: 2.5px solid var(--accent-primary);
+  color: var(--ink-primary);
+  font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
 .nav-links--desktop {
   display: flex;
   align-items: center;
-  gap: clamp(12px, 1.45vw, 20px);
+  gap: clamp(11px, 1.35vw, 20px);
+  min-width: 0;
 }
 
 .nav-link {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: var(--tap-min);
   padding: 0 2px;
-  color: var(--ink-secondary);
-  font-size: 0.87rem;
-  font-weight: 500;
-  letter-spacing: 0.015em;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -200,13 +227,18 @@ const closeMobileMenu = () => {
   transform: scaleX(1);
 }
 
-.nav-link.is-pending {
+.nav-num {
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
   color: var(--ink-muted);
+  opacity: 0.72;
+  transition: color 0.18s ease, opacity 0.18s ease;
 }
 
-.nav-num {
-  font-size: 0.72rem;
-  opacity: 0.68;
+.nav-link:hover .nav-num,
+.nav-link.is-active .nav-num {
+  color: var(--accent-primary);
+  opacity: 1;
 }
 
 .mobile-menu-btn {
@@ -214,15 +246,20 @@ const closeMobileMenu = () => {
   align-items: center;
   gap: 7px;
   min-height: var(--tap-min);
-  padding: 0 12px;
+  padding: 0 13px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background-color: var(--surface-card);
   color: var(--ink-primary);
   font-size: 0.84rem;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.mobile-menu-btn:hover {
+  border-color: var(--accent-primary-border);
+  color: var(--accent-primary);
 }
 
 .menu-bars {
@@ -233,15 +270,15 @@ const closeMobileMenu = () => {
 
 .mobile-drawer {
   border-top: 1px solid var(--border-subtle);
-  background-color: var(--surface-card);
+  background-color: rgba(255, 255, 255, 0.98);
   box-shadow: var(--shadow-elevated);
 }
 
 .mobile-drawer-inner {
   display: flex;
   flex-direction: column;
-  padding-top: 10px;
-  padding-bottom: 14px;
+  padding-top: 6px;
+  padding-bottom: 12px;
 }
 
 .mobile-nav-link {
@@ -250,16 +287,30 @@ const closeMobileMenu = () => {
   gap: 12px;
   min-height: var(--tap-min);
   padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  border-bottom: 1px solid var(--border-subtle);
   color: var(--ink-secondary);
   font-size: 0.94rem;
   font-weight: 500;
+}
+
+.mobile-nav-link:last-child {
+  border-bottom: none;
+}
+
+.mobile-nav-link .nav-num {
+  min-width: 36px;
 }
 
 .mobile-nav-link.is-active {
   background-color: var(--accent-primary-soft);
   color: var(--accent-primary);
   font-weight: 600;
+  border-radius: var(--radius-sm);
+}
+
+.mobile-nav-link.is-active .nav-num {
+  color: var(--accent-primary);
+  opacity: 1;
 }
 
 @media (max-width: 1080px) {

@@ -204,9 +204,9 @@ const selectMode = (id) => {
         <p class="section-lead">{{ PART3_META.lead }}</p>
       </header>
 
-      <!-- Motto + Design-Only Notice + Sub-section Quick Jumps -->
+      <!-- Motto Callout + Inline Sub-section Quick Jumps -->
       <div class="pi-banner reveal-card">
-        <div class="pi-banner-motto">
+        <div class="editorial-callout pi-banner-motto">
           <span class="motto-badge mono">MINIMAL · TRANSPARENT · SELF-EXTENDING</span>
           <p class="motto-text">{{ PART3_META.motto }}</p>
           <p class="scope-note">{{ PART3_META.scopeNotice }}</p>
@@ -251,13 +251,13 @@ const selectMode = (id) => {
           <div
             v-for="item in PART3_POSITIONING.origins"
             :key="item.sourceId"
-            class="epistemic-card epistemic-card--source stagger-item"
+            class="origin-entry stagger-item"
           >
-            <div class="card-meta-row">
+            <div class="entry-meta-row">
               <CiteLink :source-id="item.sourceId" />
             </div>
-            <h4 class="card-title">{{ item.title }}</h4>
-            <p class="card-body">{{ item.body }}</p>
+            <h4 class="entry-title">{{ item.title }}</h4>
+            <p class="entry-body">{{ item.body }}</p>
           </div>
         </div>
 
@@ -334,7 +334,7 @@ const selectMode = (id) => {
         </div>
 
         <!-- Steering vs Follow-up Timing Comparison Strip -->
-        <div class="queue-timeline-card">
+        <div class="wide-figure queue-timeline-figure">
           <div class="queue-timeline-head">
             <div>
               <div class="inline-badge-row">
@@ -437,7 +437,7 @@ const selectMode = (id) => {
           </div>
         </div>
 
-        <div class="epistemic-card epistemic-card--synthesis synthesis-compact">
+        <div class="editorial-callout synthesis-compact">
           <span class="epistemic-badge epistemic-badge--synthesis">综合归纳</span>
           <p class="synthesis-inline-text">{{ PART3_POSITIONING.architectureSynthesis }}</p>
         </div>
@@ -456,9 +456,9 @@ const selectMode = (id) => {
         </div>
 
         <!-- Asymmetric Bento: Prompt Budget (left) + 4 Core Tools 2x2 (right) -->
-        <div class="minimal-bento">
-          <div class="epistemic-card epistemic-card--source prompt-budget-card">
-            <div class="card-meta-row card-meta-row--split">
+        <div class="wide-figure minimal-bento">
+          <div class="budget-pane">
+            <div class="entry-meta-row entry-meta-row--split">
               <span class="epistemic-badge epistemic-badge--source">公开资料事实</span>
               <div class="cite-row">
                 <CiteLink
@@ -472,7 +472,7 @@ const selectMode = (id) => {
 
             <div class="budget-metric mono">{{ PART3_MINIMAL_CORE.promptBudget.metric }}</div>
             <p class="budget-label">{{ PART3_MINIMAL_CORE.promptBudget.label }}</p>
-            <p class="card-body">{{ PART3_MINIMAL_CORE.promptBudget.summary }}</p>
+            <p class="entry-body">{{ PART3_MINIMAL_CORE.promptBudget.summary }}</p>
 
             <div class="override-callout">
               <span class="override-tag mono">EXPLICIT OVERRIDE · 显式覆写机制</span>
@@ -489,10 +489,10 @@ const selectMode = (id) => {
               <div
                 v-for="tool in PART3_MINIMAL_CORE.coreTools"
                 :key="tool.name"
-                class="tool-card stagger-item"
+                class="tool-cell stagger-item"
                 :class="{ 'is-bash': tool.name === 'bash' }"
               >
-                <div class="tool-card-top">
+                <div class="tool-cell-top">
                   <span class="tool-name mono">{{ tool.name }}</span>
                   <span class="tool-tag">{{ tool.tag }}</span>
                 </div>
@@ -505,7 +505,7 @@ const selectMode = (id) => {
         </div>
 
         <!-- Minimal <1000 Tokens System Prompt Structure Skeleton -->
-        <div class="skeleton-card">
+        <div class="wide-figure skeleton-figure">
           <div class="skeleton-head">
             <div>
               <div class="inline-badge-row">
@@ -918,7 +918,7 @@ const selectMode = (id) => {
             </button>
           </div>
 
-          <div ref="modeDetailRef" class="mode-detail-card" role="tabpanel">
+          <div ref="modeDetailRef" class="mode-detail-panel" role="tabpanel">
             <div class="mode-detail-top">
               <div>
                 <span class="detail-eyebrow mono">{{ selectedMode.code }} · {{ selectedMode.tag }}</span>
@@ -987,8 +987,8 @@ const selectMode = (id) => {
         </div>
 
         <!-- Synthesis & Selection Advice -->
-        <div class="epistemic-card epistemic-card--synthesis synthesis-block">
-          <div class="card-meta-row">
+        <div class="editorial-callout synthesis-block">
+          <div class="entry-meta-row">
             <span class="epistemic-badge epistemic-badge--synthesis">综合归纳 · 架构选型与取舍</span>
           </div>
           <h4 class="synthesis-title">{{ PART3_COMPARISON.synthesis.title }}</h4>
@@ -1022,18 +1022,25 @@ const selectMode = (id) => {
   background-color: var(--surface-canvas);
 }
 
-/* Intro banner */
+/* Intro banner (de-cardified callout + inline subnav) */
 .pi-banner {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
-  gap: 24px;
+  gap: 20px 26px;
   align-items: center;
-  padding: 24px 28px;
-  border-radius: var(--radius-lg);
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
-  margin-bottom: 48px;
+  padding: 18px 0 22px;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: clamp(2.5rem, 5vw, 3.6rem);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pi-banner-motto {
+  margin: 0;
+  padding: 6px 14px 6px 18px;
+  border-left: 3px solid var(--accent-primary);
+  min-width: 0;
 }
 
 .motto-badge {
@@ -1168,27 +1175,27 @@ const selectMode = (id) => {
   color: var(--ink-muted);
 }
 
-.card-meta-row {
+.entry-meta-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
-.card-meta-row--split {
+.entry-meta-row--split {
   justify-content: space-between;
   flex-wrap: wrap;
 }
 
-.card-title {
+.entry-title {
   font-size: 1.03rem;
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
-.card-body {
+.entry-body {
   font-size: 0.93rem;
-  line-height: 1.76;
+  line-height: 1.78;
 }
 
 .cite-row {
@@ -1197,24 +1204,36 @@ const selectMode = (id) => {
   gap: 6px;
 }
 
-/* 3.1 Origins & 4-Layer Architecture Explorer */
+/* 3.1 Origins (hairline editorial entries) & 4-Layer Architecture Explorer */
 .origin-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 24px;
+  gap: 24px 32px;
+  margin-bottom: 26px;
+}
+
+.origin-entry {
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1.5px solid var(--ink-primary);
 }
 
 .arch-explorer {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
   gap: 22px;
-  padding: 24px;
-  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  border-radius: var(--radius-md);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
-  margin-bottom: 20px;
+  margin-bottom: 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.arch-stack-col {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .explorer-head {
@@ -1309,6 +1328,8 @@ const selectMode = (id) => {
   border-radius: var(--radius-md);
   background-color: var(--surface-canvas);
   border: 1px solid var(--border-subtle);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .detail-header-split {
@@ -1409,7 +1430,10 @@ const selectMode = (id) => {
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  padding: 18px 22px;
+  padding: 16px 20px;
+  border-left: 3px solid var(--accent-primary);
+  background-color: var(--synthesis-bg);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .synthesis-inline-text {
@@ -1418,18 +1442,26 @@ const selectMode = (id) => {
   line-height: 1.74;
 }
 
-/* 3.2 Minimal Core Asymmetric Bento */
+/* 3.2 Minimal Core Asymmetric Bento (de-cardified hairline panes) */
 .minimal-bento {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
-  gap: 20px;
+  gap: 24px;
   align-items: stretch;
-  margin-bottom: 28px;
+  margin: 0 0 28px;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.prompt-budget-card {
+.budget-pane {
   display: flex;
   flex-direction: column;
+  padding: 20px 22px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-top: 2px solid var(--ink-primary);
+  min-width: 0;
 }
 
 .budget-metric {
@@ -1476,11 +1508,11 @@ const selectMode = (id) => {
 .tools-panel {
   display: flex;
   flex-direction: column;
-  padding: 22px 24px;
-  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  border-radius: var(--radius-sm);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
+  min-width: 0;
 }
 
 .tools-panel-head {
@@ -1490,26 +1522,24 @@ const selectMode = (id) => {
 .tools-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px 20px;
   flex: 1;
 }
 
-.tool-card {
-  padding: 15px 16px;
-  border-radius: var(--radius-sm);
-  background-color: var(--surface-canvas);
-  border: 1px solid var(--border-subtle);
+.tool-cell {
+  padding: 12px 0 4px;
+  border-top: 1.5px solid var(--border-strong);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
 }
 
-.tool-card.is-bash {
-  background-color: var(--accent-primary-soft);
-  border-color: var(--accent-primary-border);
+.tool-cell.is-bash {
+  border-top-color: var(--accent-primary);
 }
 
-.tool-card-top {
+.tool-cell-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1522,7 +1552,7 @@ const selectMode = (id) => {
   color: var(--ink-primary);
 }
 
-.tool-card.is-bash .tool-name {
+.tool-cell.is-bash .tool-name {
   color: var(--accent-primary);
 }
 
@@ -1555,11 +1585,8 @@ const selectMode = (id) => {
 
 /* Intentional Omissions Hairline Rows */
 .omissions-block {
-  padding: 24px 26px;
-  border-radius: var(--radius-lg);
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
+  padding: 20px 0 4px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .table-header-row {
@@ -1733,11 +1760,12 @@ const selectMode = (id) => {
 }
 
 .map-inspector {
-  padding: 24px 26px;
-  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  border-radius: var(--radius-md);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .map-inspector-head {
@@ -1898,11 +1926,12 @@ const selectMode = (id) => {
 
 /* 3.4 Pillars */
 .pillar-panel {
-  padding: 26px 28px;
-  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  border-radius: var(--radius-md);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pillar-panel + .pillar-panel {
@@ -1955,6 +1984,8 @@ const selectMode = (id) => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tree-legend {
@@ -2108,6 +2139,8 @@ const selectMode = (id) => {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tree-meta-row {
@@ -2301,11 +2334,13 @@ const selectMode = (id) => {
   color: var(--ink-muted);
 }
 
-.mode-detail-card {
+.mode-detail-panel {
   padding: 20px 22px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background-color: var(--surface-canvas);
   border: 1px solid var(--border-subtle);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mode-detail-title {
@@ -2367,6 +2402,12 @@ const selectMode = (id) => {
 
 .synthesis-block {
   margin-top: 24px;
+  padding: 20px 24px;
+  border-left: 3px solid var(--accent-primary);
+  background-color: var(--synthesis-bg);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .synthesis-title {
@@ -2464,13 +2505,14 @@ const selectMode = (id) => {
 }
 
 /* 3.1 Steering vs Follow-up Queue Timing Strip */
-.queue-timeline-card {
-  padding: 20px 24px;
-  border-radius: var(--radius-lg);
+.queue-timeline-figure {
+  padding: 20px 22px;
+  border-radius: var(--radius-md);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
-  margin-bottom: 20px;
+  margin: 0 0 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .queue-timeline-head {
@@ -2579,13 +2621,14 @@ const selectMode = (id) => {
 }
 
 /* 3.2 Minimal System Prompt Skeleton */
-.skeleton-card {
-  padding: 22px 24px;
-  border-radius: var(--radius-lg);
+.skeleton-figure {
+  padding: 20px 22px;
+  border-radius: var(--radius-md);
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
-  margin-bottom: 28px;
+  margin: 0 0 28px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .skeleton-head {
@@ -2616,6 +2659,8 @@ const selectMode = (id) => {
   font-size: 0.8rem;
   line-height: 1.72;
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2654,6 +2699,8 @@ const selectMode = (id) => {
   background-color: var(--surface-canvas);
   border: 1px solid var(--border-subtle);
   margin-bottom: 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .jsonl-snippet-head {
@@ -2699,6 +2746,8 @@ const selectMode = (id) => {
   font-size: 0.76rem;
   line-height: 1.68;
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -2992,12 +3041,13 @@ const selectMode = (id) => {
 }
 
 @media (max-width: 768px) {
-  .pi-banner,
   .arch-explorer,
-  .omissions-block,
+  .queue-timeline-figure,
+  .skeleton-figure,
   .map-inspector,
-  .pillar-panel {
-    padding: 18px;
+  .pillar-panel,
+  .synthesis-block {
+    padding: 16px 14px;
   }
 
   .origin-grid,
@@ -3008,6 +3058,10 @@ const selectMode = (id) => {
   .ext-row,
   .ops-row,
   .synthesis-divider-row {
+    grid-template-columns: 1fr;
+  }
+
+  .arch-stack--compact {
     grid-template-columns: 1fr;
   }
 

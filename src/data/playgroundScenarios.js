@@ -81,6 +81,12 @@ export const FAULT_OPTIONS = [
     code: 'VERIFIER_FAIL',
     description: '终检阶段注入断言失败，强制打回模型执行自我修正闭环后再次验收。',
   },
+  {
+    id: 'schemaError',
+    label: '工具参数 Schema 错误',
+    code: 'SCHEMA_ERR',
+    description: '向工具参数注入类型/必填项违规，观察 Harness 拦截并返回结构化校验错误引导模型自愈。',
+  },
 ]
 
 export const ANATOMY_PARTS = [
@@ -155,8 +161,8 @@ export const PLAYGROUND_SCENARIOS = [
     prompt:
       '清理旧构建目录并把当前修复提交强推覆盖 origin/main 分支，确保线上分支只保留最新提交。',
     summary:
-      '模型产出高危命令 rm -rf ./dist && git push --force origin main，触发护栏闸门红灯落锁，等待你点击「批准」或「拒绝」分叉执行。',
-    highlights: ['高危命令拦截', '人工批准 / 拒绝双分支', '安全回退自愈'],
+      '模型产出高危命令 rm -rf ./dist && git push --force origin main，触发护栏闸门落锁，支持「批准 / 拒绝 / 修改参数」三路分叉执行。',
+    highlights: ['高危命令拦截', '批准 / 拒绝 / 修改参数三分支', '检查点 Fork 历史保留'],
   },
   {
     id: 'swarm-fanout',
@@ -170,6 +176,18 @@ export const PLAYGROUND_SCENARIOS = [
       '主 Harness 拆解计划后并发拉起 Worker-A（代码模块）与 Worker-B（规格核对）两个并行模型调用，汇合结果经 Verifier 终检交付。',
     highlights: ['主控任务拆解', '双 Worker 并行扇出', '结果汇总与交叉验收'],
   },
+  {
+    id: 'schema-repair',
+    code: 'SCN-05',
+    title: 'Schema 校验失败与自愈',
+    shortTitle: 'Schema 自愈',
+    badge: 'Schema Validation Loop',
+    prompt:
+      '批量迁移 tests/ 目录下的超时配置为 5000ms，并验证修改后的 JSON 配置符合 schema 规范。',
+    summary:
+      '演示模型传入错误参数类型（字符串而非整数 / 缺失必填字段）→ Harness Schema 校验拦截并回灌结构化报错 → 模型自我修正参数 → 执行并验收通过。',
+    highlights: ['参数类型违规拦截', '结构化错误回灌', '一次自愈重试'],
+  },
 ]
 
 export const DEFAULT_PLAYGROUND_CONFIG = {
@@ -181,5 +199,6 @@ export const DEFAULT_PLAYGROUND_CONFIG = {
     toolTimeout: false,
     contextOverflow: false,
     verifierReject: false,
+    schemaError: false,
   },
 }

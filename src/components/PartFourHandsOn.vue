@@ -379,9 +379,9 @@ onUnmounted(() => {
         <p class="section-lead">{{ PART4_META.lead }}</p>
       </header>
 
-      <!-- Epistemic banner + 4-module quick navigation -->
+      <!-- Editorial intro callout + 4-module quick navigation -->
       <div class="p4-banner reveal-card">
-        <div class="p4-banner-copy">
+        <div class="editorial-callout p4-banner-copy">
           <div class="p4-badge-row">
             <span class="epistemic-badge epistemic-badge--synthesis">{{ PART4_META.epistemicBadge }}</span>
             <div class="cite-row">
@@ -820,11 +820,11 @@ onUnmounted(() => {
               </div>
 
               <div class="contrast-grid">
-                <div class="contrast-card contrast-card--fail">
+                <div class="editorial-callout editorial-callout--risk contrast-pane contrast-pane--fail">
                   <span class="contrast-kicker">无护栏翻车表现</span>
                   <p>{{ activeDrill.withoutGuardrail }}</p>
                 </div>
-                <div class="contrast-card contrast-card--pass">
+                <div class="editorial-callout contrast-pane contrast-pane--pass">
                   <span class="contrast-kicker">加最小护栏拦截行为</span>
                   <p>{{ activeDrill.withGuardrail }}</p>
                 </div>
@@ -868,7 +868,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="epistemic-card epistemic-card--synthesis spec-card">
+        <div class="wide-figure spec-figure">
           <div class="spec-toolbar">
             <div class="spec-status">
               <span class="spec-status-chip mono">
@@ -922,19 +922,25 @@ onUnmounted(() => {
   background-color: var(--surface-canvas);
 }
 
-/* Intro banner */
+/* Intro banner (de-cardified callout + inline subnav) */
 .p4-banner {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
-  gap: 22px;
+  gap: 20px 26px;
   align-items: center;
-  padding: 24px 26px;
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-top: 2.5px solid var(--accent-primary);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  padding: 18px 0 22px;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: clamp(2.5rem, 5vw, 3.6rem);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.p4-banner-copy {
+  margin: 0;
+  padding: 6px 14px 6px 18px;
+  border-left: 3px solid var(--accent-primary);
+  min-width: 0;
 }
 
 .p4-badge-row {
@@ -1102,17 +1108,20 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
   gap: 22px;
   align-items: start;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .config-controls {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 22px;
+  padding: 20px;
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-md);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ctrl-group {
@@ -1227,12 +1236,13 @@ onUnmounted(() => {
 .config-output {
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 26px 28px;
-  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-md);
+  padding: 24px 26px;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .output-head {
@@ -1640,12 +1650,13 @@ onUnmounted(() => {
 .kernel-explainer {
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 22px 22px;
-  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .explainer-head {
@@ -1767,9 +1778,10 @@ onUnmounted(() => {
 .redteam-panel {
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 26px 28px;
-  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-md);
+  padding: 24px 26px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .wire-panel {
@@ -1839,6 +1851,8 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.76fr);
   gap: 20px;
   align-items: start;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .wire-json-plate {
@@ -1847,6 +1861,7 @@ onUnmounted(() => {
   padding: 16px 18px;
   overflow-x: auto;
   max-width: 100%;
+  min-width: 0;
 }
 
 .wire-pre {
@@ -1861,6 +1876,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .wire-note-title {
@@ -1939,12 +1956,16 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
   gap: 20px;
   align-items: start;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .drill-rail {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .drill-tab {
@@ -2023,6 +2044,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .drill-detail-top {
@@ -2101,19 +2124,21 @@ onUnmounted(() => {
   gap: 14px;
 }
 
-.contrast-card {
-  padding: 15px 16px;
-  border-radius: var(--radius-sm);
+.contrast-pane {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  min-width: 0;
 }
 
-.contrast-card--fail {
+.contrast-pane--fail {
   background-color: var(--risk-bg);
-  border: 1px solid var(--risk-border);
+  border-left: 3px solid #be123c;
 }
 
-.contrast-card--pass {
+.contrast-pane--pass {
   background-color: var(--synthesis-bg);
-  border: 1px solid var(--synthesis-border);
+  border-left: 3px solid var(--accent-primary);
 }
 
 .contrast-kicker {
@@ -2123,21 +2148,21 @@ onUnmounted(() => {
   margin-bottom: 6px;
 }
 
-.contrast-card--fail .contrast-kicker {
+.contrast-pane--fail .contrast-kicker {
   color: var(--risk-ink);
 }
 
-.contrast-card--pass .contrast-kicker {
+.contrast-pane--pass .contrast-kicker {
   color: var(--accent-primary);
 }
 
-.contrast-card--fail p {
+.contrast-pane--fail p {
   font-size: 0.86rem;
   line-height: 1.68;
   color: #881337;
 }
 
-.contrast-card--pass p {
+.contrast-pane--pass p {
   font-size: 0.86rem;
   line-height: 1.68;
   color: var(--ink-primary);
@@ -2188,9 +2213,15 @@ onUnmounted(() => {
 }
 
 /* 4.4 Spec Generator */
-.spec-card {
-  border-radius: var(--radius-lg);
-  padding: 26px 28px;
+.spec-figure {
+  background-color: var(--synthesis-bg);
+  border: 1px solid var(--synthesis-border);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  padding: 24px 26px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
 }
 
 .spec-toolbar {
@@ -2207,6 +2238,8 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .spec-status-chip {
@@ -2217,6 +2250,8 @@ onUnmounted(() => {
   border: 1px solid var(--border-strong);
   padding: 5px 11px;
   border-radius: var(--radius-pill);
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 .spec-sync-chip {
@@ -2227,6 +2262,8 @@ onUnmounted(() => {
   border: 1px solid var(--accent-primary-border);
   padding: 5px 11px;
   border-radius: var(--radius-pill);
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 .btn-refresh {
@@ -2317,13 +2354,12 @@ onUnmounted(() => {
     grid-template-columns: 1fr;
   }
 
-  .p4-banner,
   .config-controls,
   .config-output,
   .wire-panel,
   .redteam-panel,
-  .spec-card {
-    padding: 18px 16px;
+  .spec-figure {
+    padding: 16px 14px;
   }
 
   .kernel-actions,

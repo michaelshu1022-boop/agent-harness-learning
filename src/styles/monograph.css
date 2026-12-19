@@ -1,0 +1,224 @@
+/* ==========================================================================
+   Editorial Technical Monograph Reading System
+   Distill.pub + Systems Engineering Monograph (Zinc + Deep Studio Teal)
+   Light theme only · Shared across all narrative chapters & inline labs
+   ========================================================================== */
+
+/* 1. Chapter Section Rhythm */
+.monograph-section {
+  padding: clamp(3.5rem, 6.5vw, 5.5rem) 0;
+  border-top: 1px solid var(--border-subtle);
+  scroll-margin-top: calc(var(--header-height) + 20px);
+}
+
+/* 2. Single-Column Monograph Prose Measure (68ch ~ 36-42 CJK chars/line) */
+.prose-column {
+  width: 100%;
+  max-width: var(--measure-prose);
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 1.02rem;
+  line-height: 1.82;
+  color: var(--ink-secondary);
+  min-width: 0;
+}
+
+.prose-column--left {
+  width: 100%;
+  max-width: var(--measure-prose);
+  font-size: 1.02rem;
+  line-height: 1.82;
+  color: var(--ink-secondary);
+  min-width: 0;
+}
+
+.prose-column p,
+.prose-column--left p {
+  color: var(--ink-secondary);
+  overflow-wrap: break-word;
+}
+
+.prose-column p + p,
+.prose-column--left p + p {
+  margin-top: 1.15rem;
+}
+
+.prose-column strong,
+.prose-column--left strong {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.prose-column code,
+.prose-column--left code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--ink-primary);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  padding: 0.1em 0.42em;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+
+.prose-column a:not(.cite-link):not(.btn-primary),
+.prose-column--left a:not(.cite-link):not(.btn-primary) {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-decoration-color: rgba(15, 118, 110, 0.34);
+  text-underline-offset: 3px;
+}
+
+.prose-column a:not(.cite-link):not(.btn-primary):hover,
+.prose-column--left a:not(.cite-link):not(.btn-primary):hover {
+  color: var(--accent-primary-hover);
+  text-decoration-color: var(--accent-primary);
+}
+
+/* 3. Distill-Style Breakout Figures (Never overflow viewport) */
+.wide-figure {
+  width: 100%;
+  max-width: var(--measure-wide, 1120px);
+  margin: 2rem auto;
+  min-width: 0;
+}
+
+.full-figure {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 2rem auto;
+  min-width: 0;
+}
+
+/* 4. Editorial Headings & Kicker */
+.editorial-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+
+.editorial-h3 {
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 1.8vw, 1.46rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.32;
+  color: var(--ink-primary);
+}
+
+.editorial-h4 {
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.42;
+  color: var(--ink-primary);
+}
+
+/* 5. Quiet Left-Rule Marginalia Callouts (Replacing heavy boxed cards) */
+.editorial-callout {
+  border-left: 3px solid var(--accent-primary);
+  padding: 14px 20px;
+  margin: 1.5rem 0;
+  background: linear-gradient(90deg, var(--accent-primary-soft) 0%, rgba(240, 253, 250, 0.22) 100%);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  min-width: 0;
+  color: var(--ink-secondary);
+  line-height: 1.78;
+}
+
+.editorial-callout p + p {
+  margin-top: 0.85rem;
+}
+
+.editorial-callout strong {
+  color: var(--ink-primary);
+}
+
+.editorial-callout--source {
+  border-left: 3px solid var(--ink-primary);
+  background: rgba(244, 244, 245, 0.65);
+}
+
+.editorial-callout--risk {
+  border-left: 3px solid var(--risk-ink);
+  background: var(--risk-bg);
+  color: var(--risk-ink);
+}
+
+.editorial-callout--risk p,
+.editorial-callout--risk strong {
+  color: var(--risk-ink);
+}
+
+/* 6. Hairline Structural List (Replacing nested card grids) */
+.editorial-list {
+  border-top: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+:where(.editorial-list > li) {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 14px 0;
+}
+
+/* 7. Inline Micro-Interactive Widget Framed Inside Prose */
+.inline-lab {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  padding: 18px 20px;
+  margin: 1.85rem 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* 8. Viewport Safety for Figures, Code & Tables */
+.wide-figure pre,
+.full-figure pre,
+.prose-column pre,
+.prose-column--left pre,
+.inline-lab pre {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.wide-figure table,
+.full-figure table {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .monograph-section {
+    padding: clamp(2.75rem, 6vw, 3.75rem) 0;
+  }
+
+  .prose-column,
+  .prose-column--left {
+    font-size: 1rem;
+    line-height: 1.8;
+  }
+
+  .wide-figure,
+  .full-figure {
+    margin: 1.5rem auto;
+  }
+
+  .editorial-callout {
+    padding: 13px 15px;
+    margin: 1.25rem 0;
+  }
+
+  .inline-lab {
+    padding: 14px 14px;
+    margin: 1.45rem 0;
+  }
+}

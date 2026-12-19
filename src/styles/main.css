@@ -1,4 +1,5 @@
 @import './tokens.css';
+@import './monograph.css';
 
 *,
 *::before,
@@ -12,7 +13,7 @@ html {
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.78;
+  line-height: 1.82;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -76,6 +77,21 @@ ol {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+pre,
+code {
+  max-width: 100%;
+}
+
+pre {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+img,
+svg {
+  max-width: 100%;
 }
 
 button {
@@ -179,23 +195,25 @@ a:focus-visible {
 
 .epistemic-card {
   border-radius: var(--radius-md);
-  padding: 24px 26px;
+  padding: 22px 24px;
+  min-width: 0;
   transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
     opacity 0.24s ease;
 }
 
 .epistemic-card--source {
   background-color: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-top: 2.5px solid var(--ink-primary);
-  box-shadow: var(--shadow-card);
+  border-top: 2px solid var(--ink-primary);
+  box-shadow: var(--shadow-subtle);
 }
 
 .epistemic-card--synthesis {
   background-color: var(--synthesis-bg);
   border: 1px solid var(--synthesis-border);
-  border-top: 2.5px solid var(--accent-primary);
+  border-top: 2px solid var(--accent-primary);
 }
 
 .epistemic-card.is-dimmed {
@@ -228,11 +246,13 @@ a:focus-visible {
 /* Structured tables */
 .study-table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background-color: var(--surface-card);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-subtle);
 }
 
 .study-table {

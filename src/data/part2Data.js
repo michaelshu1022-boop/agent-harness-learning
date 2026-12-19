@@ -1,12 +1,12 @@
 export const PART2_META = {
   principle:
-    '遵循“先跑通最小闭环、再逐层加固控制、最后引入评测与修剪”的渐进路线：先从最简方案出发、仅在需要时增加复杂度，并先用真实任务自用试跑（Dogfooding）再沉淀行为评测。',
+    '遵循“先跑通最小闭环、再逐层加固控制、最后引入评测与修剪”的渐进路线：先吃透上下文压缩、工具 Schema 与验证闭环三大工程机理，再按周日 MVP → 生产进阶六阶段逐步落地。',
   principleSourceIds: ['anthropic2024', 'google2026'],
-  scopeBadge: '综合归纳 · 工程推荐路线',
+  scopeBadge: '综合归纳 · 框架无关路线',
   frameworkNotice:
-    '跨资料综合提炼的工程推荐路线：不绑定具体开发框架，聚焦阶段顺序、模块契约与过关标准，仅在关键阶段配 10–15 行语言无关核心伪代码骨架，方便你用任意技术栈落地。',
+    '不绑定具体开发框架，聚焦模块契约、过关标准与 14 行核心伪代码骨架。先完成 Stage 00–02（周末 MVP 主线）即可跑出第一个可用 Harness，再按真实瓶颈叠加 Stage 03–05。',
   trackGuide:
-    '新手先完成 Stage 00–02（周末 MVP 主线）即可跑出第一个可用 Harness，再按真实瓶颈叠加 Stage 03–05（生产进阶层）。',
+    '先完成 Stage 00–02（周末 MVP 主线），再按真实瓶颈叠加 Stage 03–05（生产进阶层）。',
 }
 
 export const PART2_TIERS = {
@@ -360,5 +360,61 @@ export const BUILD_STAGES = [
       '往规则和钩子里“只增不减”堆补丁，导致规则互掐、浪费 Token 并束缚强模型。',
     ],
     relatedSourceIds: ['google2026', 'langchainImprove2026', 'osmani2026', 'anthropic2026'],
+  },
+]
+
+export const PART2_ENGINEERING_PILLARS = [
+  {
+    id: 'compaction',
+    code: 'PILLAR 01',
+    title: '上下文工程与自动压缩机理（Context Engineering & Compaction）',
+    sourceIds: ['langchainAnatomy2026', 'anthropic2025', 'anthropic2026'],
+    paragraphs: [
+      '上下文窗口不是免费的无限日志桶，而是边际收益迅速递减的稀缺注意力预算。随着轮次推进，旧的文件片段、失败堆栈与冗长命令输出不断稀释系统指令的注意力权重，诱发 Context Rot。因此，成熟 Harness 在接近窗口上限前（工程上通常设在 75%–80% 水位）就会主动触发治理，而不是等到 API 报 400 超窗才被动崩溃。',
+      '自动压缩（Compaction）的核心难点在于“折叠旧历史而不丢失承重事实”。一份合格的结构化摘要回填必须明确保留四类信息：① 不可变系统约束与任务契约（Done Criteria）；② 当前阶段计划与已完成/未完成子项；③ 已经过工具核实的精确文件路径、符号名与行号；④ 尚未解决的报错堆栈与排障假设。同时，裁剪旧消息时必须成对处理 tool_use 与 tool_result，绝不破坏消息协议不变量。',
+      '与压缩互补的是大输出落盘卸载（Offloading）与上下文重置（Context Reset）：遇到上千行构建或测试输出时，先完整写入工作区 .harness-logs/ 目录，仅在对话中回填头尾关键摘录与读取路径，让模型按需 read；当任务跨越大阶段或进入新子特性时，则直接携结构化交接档案（进度日志 + 功能清单）新开清爽窗口，避免历史包袱拖累推理。',
+    ],
+    checklistTitle: '压缩与卸载必须守住的 4 条红线',
+    checklist: [
+      '阈值前移：水位触达 ~75%–80% 主动折叠，为当前轮次工具返回与输出留足安全余量。',
+      '保活四要素：系统不变量、当前计划、已核实路径/行号、未解决失败项必须显式写入摘要块。',
+      '协议原子性：折叠旧轮次时，关联的 assistant tool_use 与 user tool_result 必须成对折叠。',
+      '大日志外置：超阈值原始输出一律落盘存文件指针，对话内只保留可操作摘录。',
+    ],
+  },
+  {
+    id: 'tool-schema',
+    code: 'PILLAR 02',
+    title: '工具调用 Schema 设计与容错回灌（Tool Schema & ACI Design）',
+    sourceIds: ['anthropic2024', 'arxiv2026', 'osmani2026'],
+    paragraphs: [
+      'Anthropic 在构建高效 Agent 的实践总结中强调，应该像打磨人机界面（UI）一样打磨“代理-计算机界面（ACI）”。模型只能通过工具名称、描述文本与 JSON Schema 理解外部世界：命名含糊或职责重叠的工具（例如同时挂载 search_code、find_text、grep_repo）会直接分散模型的动作概率分布，并在首轮就浪费大量固定前缀 Token。',
+      '高质量工具设计遵循“小而正交、强约束、可自愈”三条准则：第一，默认只暴露完成任务必需的 3–5 个正交原语（如 read / write / edit / bash），避免把几十个未经筛选的接口一次性倾倒进工具表；第二，用严格的 JSON Schema 枚举值、必填字段和范围参数（如 startLine / endLine、相对工作区路径）把非法调用尽可能挡在接口定义层；第三，当模型传参错误或执行失败时，绝不让整个进程崩溃，而是把结构化、机器可读的校验错误（指出错在哪个字段、期望什么类型、下一步该先调用什么工具）通过 tool_result 回灌，使模型能在 1 轮内自动修正。',
+    ],
+    checklistTitle: '工具契约设计的 4 条实操准则',
+    checklist: [
+      '小而正交：保持工具数量精简、职责互不重叠，减少首轮前缀噪声与模型犹豫成本。',
+      '防呆参数：优先使用清晰枚举、明确单位（如 timeoutMs）与行号切片参数，避免整文件盲读盲写。',
+      '结构化报错：把参数校验失败与命令异常转为“原因 + 修复提示”回填 tool_result，驱动 1 轮自愈。',
+      '边界内聚：路径归一化与危险命令过滤写在工具调度层，不依赖模型靠自觉遵守描述文案。',
+    ],
+  },
+  {
+    id: 'verification',
+    code: 'PILLAR 03',
+    title: '确定性验证闭环与退出前闸门（Verification Loops & Exit Gates）',
+    sourceIds: ['fowler2026', 'anthropic2024', 'anthropic2026', 'google2026', 'osmani2026'],
+    paragraphs: [
+      '生成型模型天然存在“自我确认偏差”——改完代码后扫一眼文本，就倾向于相信自己的第一版实现已经正确。Birgitta Böckeler（martinfowler.com）将反馈传感器划分为两类：计算型传感器（Computational Sensors，如编译器、类型检查、Linter、单元测试与架构不变量规则）速度快、结果确定、零幻觉，应当永远排在第一防线；推理型评估器（Inferential Evaluator，即用干净独立上下文的另一个模型对照验收清单做审查或端到端实测）则留给计算型检查覆盖不到的交互体验、架构品味与开放式需求。',
+      '要把验证真正变成闭环而不是事后摆设，关键在于两个工程设计：其一是“成功静默、失败详尽”（Addy Osmani）——校验通过时只返回极简确认，失败时才注入精准报错文件、行号与违例规则，避免绿灯日志反向制造 Context Rot；其二是挂载退出前终检闸门（Pre-Completion Exit Gate）拦截模型的 end_turn 交付信号：只要工作区发生过变更且必选验证未绿灯，Harness 就扣留最终答复并把缺口打回主循环重修。',
+      '最后，为了确保改提示词、调工具或切换底层模型时不会引入隐蔽退化，Google 工程团队建议建立快跑行为评测（Behavioral Evals）作为日常回归防线——像写集成测试一样断言“缺信息先追问”“改码后必跑测”“高危命令触发拦截”，与低频端到端大榜形成互补。',
+    ],
+    checklistTitle: '验证闭环落地的 4 个关键控制点',
+    checklist: [
+      '计算型优先：先挂编译、类型、Lint、单测与 Schema 校验，以最低成本拦截绝大多数硬错误。',
+      '成功静默、失败详尽：通过不灌水，失败仅回填根因行号与可操作修复线索。',
+      '强退出前闸门：拦截未验证的 end_turn 抢跑，同时防范模型通过删改或跳过测试来蒙混过关。',
+      '独立评估与行为评测：高复杂度交付引入干净上下文 Evaluator，日常迭代用快跑 Behavioral Evals 护航。',
+    ],
   },
 ]

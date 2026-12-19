@@ -874,6 +874,14 @@ const partLiveStatus = computed(() => {
   return s.requiresApproval ? '高危操作 · 等待人工审批落锁' : gMap[s.guardrailState] || '就绪'
 })
 
+const modelBenchTitle = computed(() => {
+  const tier = props.config?.modelTier
+  if (tier === 'fast') return 'FAST-8B · INFERENCE BENCH'
+  if (tier === 'deep') return 'REASON-MAX · INFERENCE BENCH'
+  if (tier === 'balanced') return 'SONNET-PRO · INFERENCE BENCH'
+  return props.config?.model || 'HARNESS INFERENCE BENCH'
+})
+
 const liveReadoutText = computed(() => {
   const s = props.step || {}
   const gateTag = isGuardrailAlert.value
@@ -1130,7 +1138,7 @@ onUnmounted(() => {
       <div class="iso-plate-corners" aria-hidden="true">
         <span class="iso-plate-corner" data-corner="fig">FIG 05 · MODEL CALL ANATOMY</span>
         <span class="iso-plate-corner" data-corner="title">
-          {{ config?.model || 'HARNESS INFERENCE BENCH' }}
+          {{ modelBenchTitle }}
         </span>
         <span class="iso-plate-corner" data-corner="hint">CLICK PART · 1-5 / ←→ INSPECT</span>
         <span class="iso-plate-corner" data-corner="readout">{{ liveReadoutText }}</span>

@@ -33,3 +33,8 @@ dist-ssr
 *.pfx
 *credentials*.json
 *secret*.json
+
+# Internal task briefs (never commit)
+IMMERSION_V2_BRIEF.md
+PLAYGROUND_ANATOMY_BRIEF.md
+

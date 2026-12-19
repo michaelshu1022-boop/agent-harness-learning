@@ -2,10 +2,10 @@ export const PART4_META = {
   eyebrow: 'PART 04 · 动手实战工坊',
   title: '04 · 动手打造你的最小 Agent Harness',
   lead:
-    '前三部分分别建立了认知边界、7 步动态链路、分阶段路线与 Pi Agent 架构直觉。本部分补齐“看懂原理 → 亲手写出并验真 v0.1”的临门一脚：先按场景做架构减法，再逐块拆解约 220 行零框架 TypeScript 最小内核，对照真实协议报文与 5 项红队攻防，最后一键导出可直接开工的 HARNESS_SPEC.md。',
-  epistemicBadge: '综合教学实战范本 · 零框架 TypeScript 参考实现',
+    '补齐“看懂原理 → 亲手写出并验真 v0.1”的临门一脚：先按真实场景做架构减法，再逐块拆解 224 行零框架 TypeScript 最小内核，对照真实协议报文与 5 项红队攻防，最后一键导出可直接开工的 HARNESS_SPEC.md。',
+  epistemicBadge: '零框架 TypeScript 实战参考',
   scopeNotice:
-    '本部分提供的目录结构、约 220 行 TypeScript 最小内核、预算初始值与红队剧本均为面向教学与本地起盘的综合工程参考（不依赖第三方 Agent 框架，不虚构任何跑分或基准数据），方法论依据均关联全站已核实公开资料。',
+    '以下目录结构、224 行零框架内核、预算初始值与红队剧本均为面向本地起盘的综合工程参考，方法论依据关联全站一手公开资料。',
   sourceIds: ['anthropic2024', 'langchainCustom2026', 'marioPi2025', 'osmani2026'],
 }
 
